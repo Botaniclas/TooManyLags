@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.2
+
+- Clarified the bundled FGN/VCP patcher and its installation.
+
 ## 2.0.1
 
 - Small fix.

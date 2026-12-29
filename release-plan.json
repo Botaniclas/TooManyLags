@@ -1,21 +1,19 @@
 {
-  "version": "2.0.1",
+  "version": "2.0.2",
+  "packageBaselineVersion": "2.0.1",
+  "packageBaselineCommit": "099ffad06a79d8d083c459399ada597af17189e1",
   "baselineVersion": "2.0.0",
   "baselineCommit": "46a1fd5f1ecd1a09c12cc9155f9985a54abbd2f9",
   "priorVerificationReceiptSha256": "B5153531B4CFB0C47F50B90528578ED775A1B5269E011DA7728D2B87A8466E36",
   "sourceChanges": [
     "Plugin version metadata",
-    "Bundled FGN/VCP preloader",
-    "FGN startup dispatcher and combat-hook compatibility",
-    "Admin ai_test in the normal build",
-    "Mob handoff presentation and observer updates"
+    "FGN/VCP preloader documentation"
   ],
   "releaseReadme": "README-Thunderstore.md",
   "packagePreloader": "patchers/BotanicFgnVcpPatcher.dll",
-  "changelog": "Small fix.",
-  "clientStartupVerified": true,
-  "dedicatedServerTested": true,
-  "userConfirmedAiTest": true,
+  "changelog": "Clarified the bundled FGN/VCP patcher and its installation.",
+  "runtimeTestedVersion": "2.0.1",
+  "listingReviewRequired": true,
   "liveMultiplayerTested": false,
   "publicationAuthorized": false,
   "installationAuthorized": false

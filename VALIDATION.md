@@ -1,3 +1,10 @@
+## 2.0.2
+
+The package update clarifies the FGN/VCP preloader's purpose and install path.
+Gameplay source changes are limited to the version identifier. The Valheim
+listing remains rejected pending Thunderstore review. The published 2.0.1 ZIP
+contains the expected BepInEx patcher path and the tested binaries.
+
 ## 2.0.1
 
 This release bundles the FGN/VCP preloader, adapts the FGN startup and combat

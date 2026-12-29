@@ -140,9 +140,15 @@ namespace TooManyLags
                 hooks.Patch(staggerMethod, prefix: Hook("BeforeStagger", true));
                 hooks.Patch(healMethod, prefix: Hook("BeforeHeal", true));
                 hooks.Patch(AccessTools.Method(typeof(ZNetView), "HandleRoutedRPC"), prefix: Hook("BeforeRouted", true), postfix: Hook("AfterRouted", false), finalizer: Hook("AfterRouted", false));
-                MethodInfo fgnDamage = AccessTools.Method(fgn.GetType("FiresGhettoNetworkMod.CreatureOwnership", true), "OnDamage", new[] { typeof(Character), typeof(HitData) });
+                Type creatureOwnership = fgn.GetType("FiresGhettoNetworkMod.CreatureOwnership", true);
+                const BindingFlags staticMethods = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+                MethodInfo fgnDamage = creatureOwnership.GetMethod("OnDamage", staticMethods, null,
+                    new[] { typeof(Character), typeof(long), typeof(HitData) }, null);
+                bool hasSender = fgnDamage != null;
+                if (!hasSender) fgnDamage = creatureOwnership.GetMethod("OnDamage", staticMethods, null,
+                    new[] { typeof(Character), typeof(HitData) }, null);
                 if (fgnDamage == null || fgnDamage.ReturnType != typeof(bool)) throw new NotSupportedException("FGN stale damage prefix contract changed.");
-                hooks.Patch(fgnDamage, prefix: Hook("BeforeFgnDamage", true));
+                hooks.Patch(fgnDamage, prefix: Hook(hasSender ? "BeforeFgnDamageWithSender" : "BeforeFgnDamage", true));
                 if (!ReferenceEquals(ZNet.instance, null)) foreach (ZNetPeer peer in ZNet.instance.GetPeers()) { Connected(peer); if (peer.IsReady()) Probe(peer); }
             }
             catch (Exception error) { Stop(); Plugin.Warn("Combat-state handoff unavailable: " + error.GetBaseException().Message); }
@@ -387,6 +393,8 @@ namespace TooManyLags
             if (!ReferenceEquals(suppressedActor, __0) || !ReferenceEquals(suppressedHit, __1)) return true;
             __result = false; return false;
         }
+        private static bool BeforeFgnDamageWithSender(Character __0, HitData __2, ref bool __result)
+        { return BeforeFgnDamage(__0, __2, ref __result); }
         private static void AfterDamage(Character __instance, HitData hit, DamageScope __state)
         {
             if (__state.Captured && ReferenceEquals(suppressedActor, __instance) && ReferenceEquals(suppressedHit, hit))

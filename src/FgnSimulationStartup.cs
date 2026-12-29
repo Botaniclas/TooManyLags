@@ -11,7 +11,7 @@ namespace TooManyLags
         private static readonly HashSet<string> groups = new HashSet<string>(StringComparer.Ordinal)
         {
             "ShipFixesGroup", "ServerShipSimulationPatches", "ServerAuthorityPatches",
-            "ServerStabilityPatches", "MonsterAIPatches", "ServerOwnershipPatches", "ServerOwnershipPatchesV3"
+            "MonsterAIPatches", "ServerOwnershipPatches", "ServerOwnershipPatchesV3"
         };
         private static readonly OpCode[] shortCodes = new OpCode[256], longCodes = new OpCode[256];
         static FgnSimulationStartup()
@@ -27,6 +27,9 @@ namespace TooManyLags
             if (!ReferenceEquals(ZNet.instance, null) || !ReferenceEquals(ZNetScene.instance, null))
                 throw new NotSupportedException("Server-Side Simulation can only be selected before loading a world; restart the server.");
             var found = new HashSet<string>(StringComparer.Ordinal);
+            var required = new HashSet<string>(groups, StringComparer.Ordinal);
+            if (initialize.DeclaringType.Assembly.GetType("FiresGhettoNetworkMod.ServerStabilityPatches", false) != null)
+                required.Add("ServerStabilityPatches");
             MethodInfo patchAll = initialize.DeclaringType.GetMethod("TryPatchAll", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic, null, new[] { typeof(Type) }, null);
             if (patchAll == null || patchAll.ReturnType != typeof(void)) throw new NotSupportedException("FiresGhettoNetworking's simulation installer changed.");
             byte[] il = initialize.GetMethodBody().GetILAsByteArray();
@@ -44,18 +47,19 @@ namespace TooManyLags
                 if (code != OpCodes.Call || token != patchAll.MetadataToken) continue;
                 if (pending == null || pending.Assembly != initialize.DeclaringType.Assembly || !IsSimulationGroup(pending))
                     throw new NotSupportedException("FiresGhettoNetworking's simulation patch groups changed; no hooks were removed.");
-                if (groups.Contains(pending.Name)) found.Add(pending.Name);
+                if (required.Contains(pending.Name)) found.Add(pending.Name);
                 pending = null;
             }
-            if (!found.SetEquals(groups))
+            if (!found.SetEquals(required))
                 throw new NotSupportedException("FiresGhettoNetworking's simulation startup contract changed; no hooks were removed.");
         }
         private static bool IsSimulationGroup(Type type)
         {
-            // FGN 1.5.65 adds optional simulation-only sector bookkeeping.
-            // Older installers still require exactly the original seven groups.
+            // These groups are installed only by the simulation path. Older
+            // FGN had stability guards here; newer builds add stream/idle hooks.
             return type.Namespace == "FiresGhettoNetworkMod" &&
-                (groups.Contains(type.Name) || type.Name == "SssQuietPass");
+                (groups.Contains(type.Name) || type.Name == "SssQuietPass" || type.Name == "ServerStabilityPatches" ||
+                 type.Name == "ServerStream" || type.Name == "FarIdleHandoff");
         }
         private static int OperandSize(OperandType type, byte[] il, int offset)
         {
@@ -111,23 +115,31 @@ namespace TooManyLags
             MethodInfo attached = hooks.GetMethod("On", flags, null, new[] { typeof(Type) }, null);
             if (attached == null || attached.ReturnType != typeof(bool))
                 throw new NotSupportedException("FiresGhettoNetworking's feature dispatcher contract changed.");
-            string[] names = { "s_serverAuthority", "s_stability", "s_shipSim", "s_shipFixes", "s_ownershipV2", "s_ownershipV3" };
-            string[] features = { "ServerAuthorityPatches", "ServerStabilityPatches", "ServerShipSimulationPatches", "ShipFixesGroup" };
-            var fields = new FieldInfo[names.Length];
-            var previous = new bool[names.Length];
-            var desired = new bool[names.Length];
-            for (int i = 0; i < names.Length; i++)
+            var features = new Dictionary<string, string>(StringComparer.Ordinal)
             {
-                fields[i] = hooks.GetField(names[i], flags);
-                if (fields[i] == null || fields[i].FieldType != typeof(bool) || fields[i].IsInitOnly)
-                    throw new NotSupportedException("FiresGhettoNetworking's simulation dispatch field changed: " + names[i]);
-                previous[i] = (bool)fields[i].GetValue(null);
+                { "s_serverAuthority", "ServerAuthorityPatches" },
+                { "s_shipSim", "ServerShipSimulationPatches" },
+                { "s_shipFixes", "ShipFixesGroup" },
                 // TML disables both native broad/selective ownership modes.
-                desired[i] = enabled && i < features.Length && (bool)attached.Invoke(null,
-                    new object[] { assembly.GetType("FiresGhettoNetworkMod." + features[i], true) });
+                { "s_ownershipV2", null },
+                { "s_ownershipV3", null }
+            };
+            bool legacyStability = hooks.GetField("s_stability", flags) != null;
+            if (legacyStability) features.Add("s_stability", "ServerStabilityPatches");
+            var previous = new Dictionary<FieldInfo, bool>();
+            var desired = new Dictionary<FieldInfo, bool>();
+            foreach (var feature in features)
+            {
+                FieldInfo field = hooks.GetField(feature.Key, flags);
+                if (field == null || field.FieldType != typeof(bool) || field.IsInitOnly || field.IsLiteral)
+                    throw new NotSupportedException("FiresGhettoNetworking's simulation dispatch field changed: " + feature.Key);
+                previous.Add(field, (bool)field.GetValue(null));
+                desired.Add(field, enabled && feature.Value != null && (bool)attached.Invoke(null,
+                    new object[] { assembly.GetType("FiresGhettoNetworkMod." + feature.Value, true) }));
             }
-            string[] dispatcherNames = { "ZoneSystemUpdate", "ZDOManRemovePeer", "TombStoneAwake", "ZRoutedRpcRouteRPC",
-                "WearNTearUpdateSupport", "ShipCustomFixedUpdate", "ZNetSceneShutdown" };
+            var dispatcherNames = new List<string> { "ZoneSystemUpdate", "ZDOManRemovePeer", "TombStoneAwake",
+                "ShipCustomFixedUpdate", "ZNetSceneShutdown" };
+            if (legacyStability) dispatcherNames.AddRange(new[] { "ZRoutedRpcRouteRPC", "WearNTearUpdateSupport" });
             var dispatchers = new List<Type>();
             var methods = new HashSet<MethodInfo>();
             if (enabled)
@@ -150,7 +162,7 @@ namespace TooManyLags
             Harmony owner = null;
             try
             {
-                for (int i = 0; i < fields.Length; i++) fields[i].SetValue(null, desired[i]);
+                foreach (var field in desired) field.Key.SetValue(null, field.Value);
                 if (!enabled) return; // Shared networking/profiling hooks remain installed.
                 Type plugin = assembly.GetType("FiresGhettoNetworkMod.FiresGhettoNetworkMod", true);
                 PropertyInfo property = plugin.GetProperty("Harmony", flags);
@@ -185,7 +197,7 @@ namespace TooManyLags
             catch
             {
                 if (owner != null) foreach (var patch in added) owner.Unpatch(patch.Key, patch.Value);
-                for (int i = 0; i < fields.Length; i++) fields[i].SetValue(null, previous[i]);
+                foreach (var field in previous) field.Key.SetValue(null, field.Value);
                 throw;
             }
         }

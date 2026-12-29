@@ -7,11 +7,11 @@ using BepInEx.Configuration;
 using HarmonyLib;
 using UnityEngine;
 
-[assembly: AssemblyVersion("2.0.0.0")]
+[assembly: AssemblyVersion("2.0.1.0")]
 
 namespace TooManyLags
 {
-    [BepInPlugin(Id, "TooManyLags - FiresGhettoNetworking Addon", "2.0.0")]
+    [BepInPlugin(Id, "TooManyLags - FiresGhettoNetworking Addon", "2.0.1")]
     [BepInDependency(FgnId)]
     [BepInDependency(CommunityPatchSceneCompatibility.Id, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(PupId, BepInDependency.DependencyFlags.SoftDependency)]
@@ -20,7 +20,7 @@ namespace TooManyLags
     [BepInIncompatibility("botanic.server.authority")]
     public sealed class Plugin : BaseUnityPlugin
     {
-        internal const string Id = "botanic.toomanylags.fgnaddon", Version = "2.0.0", FgnId = "com.Fire.FiresGhettoNetworkMod", PupId = "com.pup.instancecombiner.safe";
+        internal const string Id = "botanic.toomanylags.fgnaddon", Version = "2.0.1", FgnId = "com.Fire.FiresGhettoNetworkMod", PupId = "com.pup.instancecombiner.safe";
         internal static AuthorityController Controller;
         internal static bool Diagnostics;
         private static Plugin instance;
@@ -274,7 +274,7 @@ namespace TooManyLags
                 }
                 MobObserverHandoff.Start(mobVisualBridge);
                 FgnCombatStatus.Register();
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
                 FgnSoloCombatTest.Register();
 #endif
                 if (!String.IsNullOrEmpty(FgnCombatOwnership.StartupError)) Logger.LogWarning("TooManyLags AI ownership inactive: " + FgnCombatOwnership.StartupError);
@@ -309,17 +309,15 @@ namespace TooManyLags
         }
         private void Update()
         {
-#if TML_DEBUG_SYSTEM
-            SoloNetworkLatency.Poll();
-#endif
             if (!Application.isBatchMode) ServerSession.Poll();
             if (!enabledMod) return;
             if (camera != null && gridProtocol) GridHandoffs.Protocol.ClientHello();
             PlayerSimulation.Plugin.Poll();
             TextEditing.Protection.Poll();
-#if TML_DEBUG_SYSTEM
-            FgnSoloCombatTest.Poll();
-#endif
+        }
+        internal static void RunSoloTestRoutine(System.Collections.IEnumerator routine)
+        {
+            if (instance) instance.StartCoroutine(routine);
         }
         private void LateUpdate()
         {

@@ -1,5 +1,6 @@
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
@@ -65,9 +66,20 @@ namespace TooManyLags
                 hooks.Patch(quality, postfix: new HarmonyMethod(typeof(SoloNetworkLatency), "Quality"));
                 state = new State { Network = ZNet.instance, World = ZDOMan.instance, Peer = peer, Socket = socket,
                     BasePing = baseline, Added = added, Delay = added / 2000d, End = Time.realtimeSinceStartupAsDouble + 300 };
+                Plugin.RunSoloTestRoutine(PollConnection(state));
                 return true;
             }
             catch (Exception exception) { error = exception.GetBaseException().Message; Reset(); return false; }
+        }
+        private static IEnumerator PollConnection(State current)
+        {
+            while (ReferenceEquals(state, current))
+            {
+                yield return null;
+                if (!ReferenceEquals(state, current)) yield break;
+                try { Poll(); }
+                catch (Exception error) { Plugin.Warn("AI test latency update failed: " + error.Message); }
+            }
         }
         private static bool Current(State item)
         {

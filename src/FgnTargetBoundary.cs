@@ -21,7 +21,7 @@ namespace TooManyLags
             internal ZDOID Target;
             internal double Until;
             internal bool Holding;
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
             internal bool Solo;
 #endif
         }
@@ -133,7 +133,7 @@ namespace TooManyLags
             Intent item = intents.GetOrCreateValue(ai);
             item.Ai = ai; item.Data = data; item.World = ZDOMan.instance; item.Network = ZNet.instance;
             item.Source = data.GetOwner(); item.Revision = data.OwnerRevision; item.Target = target; item.Token = 0;
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
             item.Solo = false;
 #endif
             item.Until = Time.realtimeSinceStartupAsDouble + MaximumHoldSeconds;
@@ -152,7 +152,7 @@ namespace TooManyLags
             // nor a reply. Keep their original packet and allocate no intent here.
             Intent item;
             if (!intents.TryGetValue(ai, out item) || !item.Holding
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
                 || item.Solo
 #endif
             ) return false;
@@ -165,7 +165,7 @@ namespace TooManyLags
         }
         internal static void ServerObserved(BaseAI ai)
         { Intent item; if (ai && intents.TryGetValue(ai, out item)) item.Holding = false; }
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
         internal static bool HoldForSolo(MonsterAI ai)
         {
             if (!Available || !FgnCombatOwnership.Watching(ai)) return false;
@@ -196,7 +196,7 @@ namespace TooManyLags
         {
             Intent item;
             return ai && intents.TryGetValue(ai, out item) && Current(item)
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
                 && !item.Solo
 #endif
                 ;

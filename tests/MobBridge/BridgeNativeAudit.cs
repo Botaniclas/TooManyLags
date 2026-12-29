@@ -27,11 +27,8 @@ internal static class BridgeNativeAudit
             {
                 Dictionary<string, TypeDefinition> types = assembly.MainModule.Types.SelectMany(All).ToDictionary(t => t.FullName);
                 bool release = args.Length > 1 && args[1] == "release";
-                if (release)
-                {
-                    Check(!types.Keys.Any(t => t.Contains("FgnSoloCombatTest") || t.Contains("SoloNetworkLatency")),
-                        "release retains solo-test modules");
-                }
+                Check(types.ContainsKey("TooManyLags.FgnSoloCombatTest") && types.ContainsKey("TooManyLags.SoloNetworkLatency"),
+                    "solo test and artificial latency are present in both build variants");
                 foreach (string name in new[] { "MobBridgeTimeline", "MobBridgeTakeover", "MobBridgeAttackGate", "MobBridgeProtocol",
                     "MobBridgeVisual", "MobBridgeSimulation", "MobBridgeBody", "MobBridgeFieldCodec", "MobBridgeCheckpoint",
                     "MobBridgeHit", "MobBridgeHitFilter", "MobBridgePresentationPoint" })
@@ -366,11 +363,11 @@ internal static class BridgeNativeAudit
                 Check(beforeCheckpoint.Any(c => c.DeclaringType.Name == "MobBridgeLatency" && c.Name == "Measure") &&
                     !beforeCheckpoint.Any(c => c.Name == "Invoke" && c.DeclaringType.FullName.Contains("Func`2<ZNetPeer,System.Single>")),
                     "Bridge timing still consumes conservative policy RTT fallback");
-                Check(release ? !beforeCheckpoint.Any(c => c.Name == "Vanilla") : beforeCheckpoint.FindIndex(c => c.Name == "Vanilla") >= 0 &&
+                Check(beforeCheckpoint.FindIndex(c => c.Name == "Vanilla") >= 0 &&
                     beforeCheckpoint.FindIndex(c => c.Name == "Vanilla") < beforeCheckpoint.FindIndex(c => c.Name == "Context"),
                     "vanilla transfer can prepare bridge state before scoped bypass");
                 var receiveCheckpoint = Calls(protocol.Methods.Single(m => m.Name == "Receive")).ToList();
-                Check(release ? !receiveCheckpoint.Any(c => c.Name == "Vanilla") : receiveCheckpoint.FindIndex(c => c.Name == "Vanilla") >= 0 &&
+                Check(receiveCheckpoint.FindIndex(c => c.Name == "Vanilla") >= 0 &&
                     receiveCheckpoint.FindIndex(c => c.Name == "Vanilla") < receiveCheckpoint.FindIndex(c => c.Name == "Decode"),
                     "vanilla comparison can import late bridge checkpoint before bypass");
                 Check(Calls(protocol.Methods.Single(m => m.Name == "Cancel")).Any(c => c.DeclaringType.Name == "MobBridgeVisual" && c.Name == "Cancel") &&

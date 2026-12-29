@@ -474,13 +474,14 @@ internal static class NativeCombatAudit
                 }
                 Check(registrations==(endpoint==boundary?2:6),"new combat endpoint registration count is bounded and reviewed");
             }
-            Check((solo != null) == (args.Length > 4 && args[4] == "debug"), "compiled test mode matches requested native audit");
+            Check(solo != null, "normal and debug builds expose the admin solo test");
             if (solo != null)
             {
             var names=Method(solo,"Register").Body.Instructions.Where(i=>i.OpCode.Name=="ldstr").Select(i=>(string)i.Operand).ToList();
             Check(new[]{"ai_test","ai_test_v","ai_test_vanilla"}.All(n=>names.Contains(n)),"short and vanilla console commands are registered in actual DLL");
-            Check(Calls(Method(solo,"Run"),"ParseRequest")&&Calls(Method(solo,"SetMode"),"EnsureLocalHooks"),
-                "console uses normalized parsing and mode metadata warms scoped endpoint gates");
+            Check(Calls(Method(solo,"Run"),"ParseRequest")&&!Calls(Method(solo,"Run"),"EnsureLocalHooks")&&
+                !Calls(Method(solo,"SetMode"),"EnsureLocalHooks")&&Calls(Method(solo,"Arm"),"EnsureLocalHooks"),
+                "AI hooks wait until the selected mob is armed");
             Check(Method(solo,"Vanilla").Body.Instructions.Any(i=>i.Operand is MethodReference&&((MethodReference)i.Operand).Name=="ReferenceEquals"),
                 "vanilla comparison lacks world/network/object identity fencing");
             Check(solo.NestedTypes.SelectMany(t=>t.Methods).Any(m=>m.HasBody&&Calls(m,"IsAdmin")),

@@ -321,7 +321,7 @@ public class ZDOMan
 namespace TooManyLags
 {
     // Network module is exercised separately with real production queue/hooks.
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
     internal static class SoloNetworkLatency
     {
         internal static int Starts; internal static bool Active,Fail;
@@ -330,7 +330,7 @@ namespace TooManyLags
         internal static void End(){Active=false;}internal static string Describe(){return Active?"latency active":"inactive";}
     }
 #endif
-    internal static class Plugin { internal const string Id="botanic.toomanylags.fgnaddon",Version="fixture"; internal static bool Diagnostics; internal static NativePup Native=new NativePup(); internal static int Warnings; internal static void Warn(string s){Warnings++;} internal static void TestLog(string s){} }
+    internal static class Plugin { internal const string Id="botanic.toomanylags.fgnaddon",Version="fixture"; internal static bool Diagnostics; internal static NativePup Native=new NativePup(); internal static int Warnings; internal static void Warn(string s){Warnings++;} internal static void TestLog(string s){} internal static System.Collections.IEnumerator SoloRoutine; internal static void RunSoloTestRoutine(System.Collections.IEnumerator routine){SoloRoutine=routine;} }
     internal class NativePup
     {
         internal static bool Ready=true,DestinationReady=true,Available=true; internal static int Checks;

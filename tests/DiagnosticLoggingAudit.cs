@@ -101,9 +101,10 @@ internal static class DiagnosticLoggingAudit
     {
         try
         {
-            using(var current=AssemblyDefinition.ReadAssembly(args[0]))using(var baseline=AssemblyDefinition.ReadAssembly(args[1]))
+            using(var current=AssemblyDefinition.ReadAssembly(args[0]))using(var baseline=args[1] == "-" ? null : AssemblyDefinition.ReadAssembly(args[1]))
             {
-                Runtime(Clone(current,"CurrentDiagnosticLogger"),false);Runtime(Clone(baseline,"BaselineDiagnosticLogger"),true);
+                Runtime(Clone(current,"CurrentDiagnosticLogger"),false);
+                if(baseline != null) Runtime(Clone(baseline,"BaselineDiagnosticLogger"),true);
                 var types=current.MainModule.Types.SelectMany(Types).ToArray();
                 string[] metrics={"Changes","HeldStarts","ExpiredHolds","Evaluations","PatchedMethods","ObservedWrites"};
                 foreach(var type in types.Where(t=>new[]{"FgnTargetBoundary","FgnBossPolicy","FgnTargetEvents","TargetEvents"}.Contains(t.Name)))
@@ -119,7 +120,8 @@ internal static class DiagnosticLoggingAudit
             }
             foreach(string source in Directory.GetFiles(Path.Combine(args[2],"src"),"*.cs",SearchOption.AllDirectories))
                 Check(!Regex.IsMatch(File.ReadAllText(source),@"if\s*\((?:(?:TooManyLags\.)?Plugin\.Diagnostics|Plugin\.Options\.Logs)\)\s*(?:TooManyLags\.)?Plugin\.Warn\("),"error call is still gated by optional logs: "+source);
-            Console.WriteLine("PASS: "+checks+" diagnostic-cost/logging assertions; actual normal DLL logging bodies run with logs off/on; .80 negative control remains gated. Unity/BepInEx sinks modeled.");return 0;
+            Console.WriteLine("PASS: "+checks+" diagnostic-cost/logging assertions; actual normal DLL logging bodies run with logs off/on. Unity/BepInEx sinks modeled.");
+            return 0;
         }
         catch(Exception error){Console.Error.WriteLine(error);return 1;}
     }

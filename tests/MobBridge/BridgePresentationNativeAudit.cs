@@ -291,7 +291,9 @@ internal static class BridgePresentationNativeAudit
             using (AssemblyDefinition copy = AssemblyDefinition.ReadAssembly(
                 Path.Combine(args[1], "assembly_valheim.dll")))
             {
-                foreach (string name in new[] { "Character", "Player", "MonsterAI", "Humanoid", "ZSyncAnimation" })
+                // In Valheim 1.0.32 the ZDO initializer calls Unity's native quaternion code.
+                // The headless host tests the hooked methods without that initializer.
+                foreach (string name in new[] { "Character", "Player", "MonsterAI", "Humanoid", "ZSyncAnimation", "ZDO" })
                 {
                     MethodDefinition init = copy.MainModule.Types.Single(t => t.Name == name)
                         .Methods.Single(m => m.Name == ".cctor");
@@ -484,7 +486,7 @@ internal static class BridgePresentationNativeAudit
             finally { animationScope.SetValue(null, null); }
             Console.WriteLine("PASS: " + checks +
                 " actual game presentation hooks install, target EnemyHud.UpdateHuds/Character.GetTopPoint and uninstall.");
-            Console.WriteLine("LIMIT: disposable game copy omits Character/Player/MonsterAI/Humanoid/ZSyncAnimation Unity-only static initializers; no Unity HUD or world execution.");
+            Console.WriteLine("LIMIT: disposable game copy omits Character/Player/MonsterAI/Humanoid/ZSyncAnimation/ZDO Unity-only static initializers; no Unity HUD or world execution.");
             return 0;
         }
         catch (Exception error)

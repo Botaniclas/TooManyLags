@@ -1,3 +1,22 @@
+## 2.0.1
+
+This release bundles the FGN/VCP preloader, adapts the FGN startup and combat
+hooks, and includes the admin `ai_test` in the normal build. The release
+verification records current test results and identifies historical comparisons
+whose reference snapshots are unavailable.
+
+Isolated client and dedicated startup checks with official FGN 1.6.131 and
+VCP 0.52.2 verified AI ownership startup and `ai_test` registration. The
+dedicated check also verified combat-state hook installation. The user
+confirmed that `ai_test` worked on their server after restarting the client.
+No broader multiplayer regression run was recorded. Earlier preloader checks
+covered changed version metadata and missing startup interfaces.
+
+Valheim 1.0.32 makes the native peer ledger type public. The compact-transfer
+audit reproduced the same binding failure with published 2.0.0 and 2.0.1.
+The existing grid path uses full native state when this optional optimization
+is unavailable. The receipt records the limitation separately from passed tests.
+
 ## Release-only verification maintenance
 
 The current test-stop paths call MobBridgeProtocol.Cancel; the older standalone

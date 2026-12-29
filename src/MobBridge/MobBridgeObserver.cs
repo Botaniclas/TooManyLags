@@ -56,7 +56,7 @@ namespace TooManyLags
             {
                 Entry entry;
                 return
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
                     FgnSoloCombatTest.Vanilla(data) ||
 #endif
                     data != null && entries.TryGetValue(data.m_uid, out entry) &&
@@ -138,7 +138,7 @@ namespace TooManyLags
             try
             {
                 if (!started || !ZNet.instance || ZNet.instance.IsServer()) return;
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
                 if (FgnSoloCombatTest.Vanilla(data)) return;
 #endif
                 Context(); ZNetPeer server = network.GetServerPeer();
@@ -207,7 +207,7 @@ namespace TooManyLags
             MobBridgeObserverPacket packet = network.IsServer() ? MobBridgeObserverPacket.DecodeForRelay(raw) : MobBridgeObserverPacket.Decode(raw);
             ZDO data = world.GetZDO(id);
             if (!Epoch(data, packet)) return;
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
             if (FgnSoloCombatTest.Vanilla(data)) return;
 #endif
             if (network.IsServer()) ReceiveServer(peer, id, data, packet, raw);

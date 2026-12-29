@@ -43,4 +43,4 @@ public class ZNet
     public static implicit operator bool(ZNet value){return value!=null;}
 }
 namespace TooManyLags
-{internal static class Plugin{internal const string Id="solo-latency-fixture";internal static readonly List<string> Logs=new List<string>();internal static void TestLog(string text){Logs.Add(text);}internal static void Warn(string text){Logs.Add(text);}}}
+{internal static class Plugin{internal const string Id="solo-latency-fixture";internal static readonly List<string> Logs=new List<string>();internal static System.Collections.IEnumerator SoloRoutine;internal static void TestLog(string text){Logs.Add(text);}internal static void Warn(string text){Logs.Add(text);}internal static void RunSoloTestRoutine(System.Collections.IEnumerator routine){SoloRoutine=routine;}}}

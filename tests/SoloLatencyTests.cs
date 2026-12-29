@@ -43,8 +43,13 @@ internal static class SoloLatencyTests
         Check(peer.m_rpc.Received.Count==3&&peer.m_rpc.Received[0]==3&&peer.m_rpc.Received[1]==4&&peer.m_rpc.Received[2]==6,"normal stop drains delayed incoming data before new native data, with no loss/replay");
         Check(socket.Decoded==3&&socket.Encoded==3,"normal drain does not repeat concrete socket hooks");
         Setup();Start();peer.m_rpc.Invoke(1);peer.m_rpc.Invoke(2);socket.ThrowAfterSend=true;Time.realtimeSinceStartupAsDouble=.04;
-        bool failed=false;try{SoloNetworkLatency.Poll();}catch(InvalidOperationException){failed=true;}socket.ThrowAfterSend=false;SoloNetworkLatency.Poll();
-        Check(failed&&socket.Sent.Count==2&&socket.Sent[0]==1&&socket.Sent[1]==2,"a socket hook throwing after send cannot replay the first action during the next pump");
+        var routine=Plugin.SoloRoutine;
+        int warnings=Plugin.Logs.Count;
+        Check(routine!=null&&routine.MoveNext()&&routine.MoveNext(),"latency coroutine survives a socket exception");
+        socket.ThrowAfterSend=false;routine.MoveNext();
+        Check(Plugin.Logs.Count==warnings+1&&socket.Sent.Count==2&&socket.Sent[0]==1&&socket.Sent[1]==2,"latency coroutine reports send failure and drains without replay");
+        SoloNetworkLatency.End();
+        Check(!routine.MoveNext(),"stopping latency closes its coroutine after the queue drains");
         Setup();Start();peer.m_rpc.Invoke(10);Incoming(11);peer.m_rpc.Update(0);socket.Connected=false;SoloNetworkLatency.Poll();
         Check(!SoloNetworkLatency.Active&&socket.Sent.Count==0,"disconnect discards old-connection data instead of replaying it");
         Setup();Start();peer.m_rpc.Invoke(10);ZDOMan.instance=new ZDOMan();SoloNetworkLatency.Poll();

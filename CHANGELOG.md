@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.1
+
+- Small fix.
+
 ## 2.0.0
 
 A complete rebuild of the systems behind TooManyLags' ownership logic. The goal stays the same: responsive local interactions and smoother multiplayer combat, with less network traffic and safer ownership changes.

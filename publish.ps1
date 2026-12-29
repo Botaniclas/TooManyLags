@@ -27,6 +27,13 @@ try {
     $sha = [Security.Cryptography.SHA256]::Create()
     try { $dllHash = [BitConverter]::ToString($sha.ComputeHash($dllStream)).Replace('-', '') } finally { $sha.Dispose(); $dllStream.Dispose() }
     if ($verification.version -ne $manifest.version_number -or $dllHash -ne $verification.dllSha256) { throw 'Package DLL is not the verified release.' }
+    $patcherEntry = $archive.GetEntry('patchers/BotanicFgnVcpPatcher.dll')
+    if ($null -eq $patcherEntry) { throw 'Package is missing the FGN compatibility preloader.' }
+    $patcherStream = $patcherEntry.Open()
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { $patcherHash = [BitConverter]::ToString($sha.ComputeHash($patcherStream)).Replace('-', '') }
+    finally { $sha.Dispose(); $patcherStream.Dispose() }
+    if ($patcherHash -ne $verification.preloaderSha256) { throw 'Package preloader is not the verified release.' }
 } finally { $archive.Dispose() }
 if ($ValidateOnly) { Write-Output 'Release package validated; no network access or publication performed.'; return }
 $remotePackage = Invoke-RestMethod -Uri ('https://thunderstore.io/api/experimental/package/Botaniclas/' + $manifest.name + '/')

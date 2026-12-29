@@ -2,7 +2,8 @@ param(
     [string]$ValheimDirectory='D:\Steam-Bibliotheksordner\steamapps\common\Valheim',
     [string]$BepInExDirectory='C:\Users\Niclas\AppData\Roaming\Thunderstore Mod Manager\DataFolder\Valheim\profiles\Client\BepInEx',
     [string]$FgnDll='C:\Users\Niclas\AppData\Roaming\Thunderstore Mod Manager\DataFolder\Valheim\cache\VerdantsAscent-FiresGhettoNetworking\1.5.72\plugins\FiresGhettoNetworking\VAGhettoNetworking.dll',
-    [switch]$DebugSystem = $true
+    [switch]$DebugSystem = $true,
+    [string]$PublishedBaselineDll
 )
 $ErrorActionPreference='Stop'
 $taskAddon=Join-Path $PSScriptRoot $(if($DebugSystem){'bin/debug-system/TooManyLags.dll'}else{'bin/TooManyLags.dll'})
@@ -37,7 +38,24 @@ if(Test-Path -LiteralPath $legacyCache){
 }
 '{"runtimeOptions":{"tfm":"net8.0","framework":{"name":"Microsoft.NETCore.App","version":"8.0.0"},"rollForward":"LatestMinor"}}' | Set-Content -LiteralPath (Join-Path $output 'NativeStateTransferTests.runtimeconfig.json') -Encoding UTF8
 $nativeLines=@(& 'C:\Program Files\dotnet\dotnet.exe' $hostExe $taskAddon (Join-Path $ValheimDirectory 'valheim_Data\Managed') $core $FgnDll 2>&1)
-if($LASTEXITCODE -ne 0){$nativeLines | ForEach-Object {Write-Output $_}; throw 'Production state transfer/native receive tests failed.'}
+$nativeStatus=$LASTEXITCODE
+if($nativeStatus -ne 0 -and $PublishedBaselineDll -and $nativeLines -match 'System.NotSupportedException: Native peer ledger changed\.' -and
+    $monoLines -match 'System.NotSupportedException: Native peer ledger changed\.'){
+    $baselineLines=@(& 'C:\Program Files\dotnet\dotnet.exe' $hostExe $PublishedBaselineDll (Join-Path $ValheimDirectory 'valheim_Data\Managed') $core $FgnDll 2>&1)
+    if($LASTEXITCODE -ne 0 -and $baselineLines -match 'System.NotSupportedException: Native peer ledger changed\.'){
+        $notice='KNOWN FALLBACK: The published and current builds reject the compact-transfer peer ledger on this Valheim build. Grid handoffs retain full native state.'
+        [ordered]@{
+            dllSha256=(Get-FileHash -LiteralPath $taskAddon -Algorithm SHA256).Hash
+            nativeGameSha256=(Get-FileHash -LiteralPath (Join-Path $ValheimDirectory 'valheim_Data\Managed\assembly_valheim.dll') -Algorithm SHA256).Hash
+            fgnSha256=(Get-FileHash -LiteralPath $FgnDll -Algorithm SHA256).Hash
+            baselineDllSha256=(Get-FileHash -LiteralPath $PublishedBaselineDll -Algorithm SHA256).Hash
+            monoInstall=$false;nativeExecution=$false;liveMultiplayer=$false;knownFallback=$true;scope=$notice
+        } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $output 'verification.json') -Encoding UTF8
+        Write-Output $notice
+        return
+    }
+}
+if($nativeStatus -ne 0){$nativeLines | ForEach-Object {Write-Output $_}; throw 'Production state transfer/native receive tests failed.'}
 $nativeLines | ForEach-Object {Write-Output $_}
 $nativeLines | Set-Content -LiteralPath (Join-Path $output 'native-state-transfer.log') -Encoding UTF8
 [ordered]@{

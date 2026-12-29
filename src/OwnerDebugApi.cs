@@ -22,7 +22,7 @@ namespace TooManyLags
         // -1: outside ai_test; 0: old owner; 1: new owner; 2: playback; 3: correction.
         public static int Phase(ZDO data)
         {
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
             int phase = FgnSoloCombatTest.DebugPhase(data);
             if (phase < 0) return -1;
             int visual = MobBridgeVisual.DebugPhase(data);

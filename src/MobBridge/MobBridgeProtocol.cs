@@ -173,7 +173,7 @@ namespace TooManyLags
                 MobFlightHandoff.SimulationTransfer = BeforeTransfer;
                 MobFlightHandoff.SimulationTransferred = Transferred;
                 MobBridgeWarmup.Begin();
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
                 FgnSoloCombatTest.VanillaStarted = Cancel;
 #endif
                 Plugin.TestLog("bridge protocol ready");
@@ -188,7 +188,7 @@ namespace TooManyLags
         internal static void Stop()
         {
             MobBridgeObserver.Stop();
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
             FgnSoloCombatTest.VanillaStarted = null;
 #endif
             DisableReceiveHook(); DisableAiHook();
@@ -535,7 +535,7 @@ namespace TooManyLags
 
         private static void BeforeTransfer(ZDO data, long destination)
         {
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
             if (FgnSoloCombatTest.Vanilla(data)) return;
 #endif
             string stage = "prepare";
@@ -583,7 +583,7 @@ namespace TooManyLags
 #endif
                 uint seed = MobBridgeRandom.NewSeed();
                 float injected = 0f;
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
                 injected = SoloNetworkLatency.RoundtripSeconds;
 #endif
                 float measured = MobBridgeLatency.Measure(peer, FgnCombatOwnership.Fgn, injected);
@@ -660,8 +660,8 @@ namespace TooManyLags
         {
             if (!Trusted(peer, rpc) || id.IsNone() || packet == null || packet.Size() > MaxBytes) return;
             Context();
-#if TML_DEBUG_SYSTEM
-            if (world != null && FgnSoloCombatTest.Vanilla(world.GetZDO(id))) return;
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
+            if (FgnSoloCombatTest.ComparingVanilla && world != null && FgnSoloCombatTest.Vanilla(world.GetZDO(id))) return;
 #endif
             long source = packet.ReadLong();
             long destination = packet.ReadLong();

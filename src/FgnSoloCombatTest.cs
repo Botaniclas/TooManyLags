@@ -1,5 +1,6 @@
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
 using System;
+using System.Collections;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
 using UnityEngine;
@@ -7,7 +8,7 @@ using UnityEngine;
 namespace TooManyLags
 {
     // Explicit, temporary diagnostic policy for one mob and one online admin.
-    // Debug build only. Inactive test: one null check in Poll, no test hooks.
+    // The test loop and its Harmony hooks exist only for an active session.
     internal static class FgnSoloCombatTest
     {
         internal static bool LocalDestination(ZDO data, out long destination)
@@ -31,7 +32,7 @@ namespace TooManyLags
         // payload rather than starting a test with incompatible old endpoints.
         private const int ProbeMode = 20, ReadyMode = 21, UnavailableMode = 22;
         private const int LatencyProbeMode = 17, LatencyMode = 18, NoLatencyMode = 19;
-        private static ConditionalWeakTable<ZRpc, Capability> capabilities = new ConditionalWeakTable<ZRpc, Capability>();
+        private static ConditionalWeakTable<ZRpc, Capability> capabilities;
         private static Session session;
         private static Harmony hooks;
         private static ZDO localData;
@@ -59,6 +60,7 @@ namespace TooManyLags
         { return session != null && ReferenceEquals(session.Data, data) && ReferenceEquals(session.World, ZDOMan.instance) && ReferenceEquals(session.Network, ZNet.instance); }
         internal static int DebugPhase(ZDO data)
         {
+            if (session == null && modeWorld == null) return -1;
             if (data == null || !data.IsValid()) return -1;
             if (Selected(data)) return session.Pending ?
                 (data.GetOwner() == session.Source && data.OwnerRevision == session.Revision ? 0 : 1) :
@@ -71,6 +73,7 @@ namespace TooManyLags
         internal static bool Destination(ZDO data, out long destination)
         { destination = Selected(data) && session.Pending && session.Ready ? session.Destination : 0L; return destination != 0L; }
         internal static bool Active { get { return session != null; } }
+        internal static bool ComparingVanilla { get { return vanillaMode; } }
         internal static bool Vanilla(ZDO data)
         {
             if (Selected(data)) return session.Vanilla;
@@ -90,17 +93,16 @@ namespace TooManyLags
         {
             if (args == null || !args.Context) return;
             if (!FgnCombatOwnership.Enabled || !supported || !ZNet.instance || ZNet.instance.IsDedicated())
-            { args.Context.AddString("Connect to a dedicated server with the same solo-test build and enabled Hostile Mob ownership first."); return; }
+            { args.Context.AddString("Connect to a dedicated server with ai_test support and Hostile Mob ownership enabled first."); return; }
             string command; int ping;
             if (!ParseRequest(args.Args, out command, out ping))
             { args.Context.AddString("ai_test[_v|_vanilla] [start|stop|status] [RTT_ms: 0-1000] [interval_seconds: 0.1-60]. No arguments: toggle."); return; }
-            bool start = command.StartsWith("start", StringComparison.Ordinal) || command.StartsWith("toggle", StringComparison.Ordinal);
-            if (ping > 0 && !latencySupported) { args.Context.AddString("Artificial latency requires the updated solo-test build on server and client."); return; }
+            if (ping > 0 && !latencySupported) { args.Context.AddString("Artificial latency requires ai_test support on server and client."); return; }
             if (command == "status") args.Context.AddString("MOB TEST: " + SoloNetworkLatency.Describe());
             ZNetPeer peer = ZNet.instance.GetServerPeer();
             if (!FgnCombatOwnership.HandoffServer(peer)) return;
             terminal = new WeakReference(args.Context); terminalNetwork = ZNet.instance;
-            try { if (start) EnsureLocalHooks(); peer.m_rpc.Invoke(ControlRpc, command); }
+            try { peer.m_rpc.Invoke(ControlRpc, command); }
             catch (Exception error) { args.Context.AddString("MOB TEST request failed: " + error.Message); }
         }
         internal static void Probe(ZNetPeer peer)
@@ -112,12 +114,12 @@ namespace TooManyLags
             {
                 if (mode == LatencyProbeMode)
                 {
-                    if (peer != null && peer.IsReady()) { capabilities.GetOrCreateValue(peer.m_rpc).Latency = true; peer.m_rpc.Invoke("TooManyLags_AI_Mode", FgnCombatOwnership.Enabled ? LatencyMode : NoLatencyMode); }
+                    if (peer != null && peer.IsReady()) { Capabilities(peer).Latency = true; peer.m_rpc.Invoke("TooManyLags_AI_Mode", FgnCombatOwnership.Enabled ? LatencyMode : NoLatencyMode); }
                     return true;
                 }
                 if (mode != ProbeMode) return false;
                 if (peer != null && peer.IsReady())
-                { capabilities.GetOrCreateValue(peer.m_rpc).Supported = true; peer.m_rpc.Invoke("TooManyLags_AI_Mode", FgnCombatOwnership.Enabled ? ReadyMode : UnavailableMode); }
+                { Capabilities(peer).Supported = true; peer.m_rpc.Invoke("TooManyLags_AI_Mode", FgnCombatOwnership.Enabled ? ReadyMode : UnavailableMode); }
                 return true;
             }
             if (mode == LatencyMode || mode == NoLatencyMode)
@@ -129,6 +131,11 @@ namespace TooManyLags
             if (peer != null && peer.IsReady() && peer.m_server && ReferenceEquals(peer, ZNet.instance.GetServerPeer()))
             { supported = mode == ReadyMode; if (!supported) ClearLocal(true); }
             return true;
+        }
+        private static Capability Capabilities(ZNetPeer peer)
+        {
+            if (capabilities == null) capabilities = new ConditionalWeakTable<ZRpc, Capability>();
+            return capabilities.GetOrCreateValue(peer.m_rpc);
         }
         internal static void Connect(ZNetPeer peer)
         {
@@ -302,8 +309,8 @@ namespace TooManyLags
             if (session != null) { Message(peer, Status() + "; stop the current test first."); return; }
             Capability capability;
             if (!FgnCombatOwnership.Enabled || FgnCombatOwnership.Fgn == null || !FgnCombatOwnership.Fgn.Simulation() ||
-                !capabilities.TryGetValue(peer.m_rpc, out capability) || !capability.Supported)
-            { Message(peer, "Requires this test build on server/client, active Hostile Mob ownership and Server-Side Simulation."); return; }
+                capabilities == null || !capabilities.TryGetValue(peer.m_rpc, out capability) || !capability.Supported)
+            { Message(peer, "Requires ai_test support on server and client, active Hostile Mob ownership and Server-Side Simulation."); return; }
             if (ping > 0 && !capability.Latency) { Message(peer, "Artificial latency requires the updated solo-test client and server."); return; }
             if (ping > 0 && OtherNetworkSimulation()) { Message(peer, "Disable fgn_netsim on the server before using this latency test."); return; }
             if (!Alone(peer)) { Message(peer, "Solo test requires exactly one connected player."); return; }
@@ -321,7 +328,6 @@ namespace TooManyLags
                 best = data; nearest = distance;
             }
             if (best == null) { Message(peer, "No eligible loaded Hostile Mob within 30 metres. Approach or spawn one, then start again."); return; }
-            EnsureLocalHooks();
             MobSourceHandoff.InvalidatePresentationTiming();
             session = new Session { Data = best, Player = peer, World = ZDOMan.instance, Network = ZNet.instance, End = now + 300, Next = now,
                 PingTarget = ping, LatencyReady = ping == 0, LatencyEpoch = ++nextTicket, LatencyDeadline = now + 5, Interval = interval, Vanilla = vanilla };
@@ -338,6 +344,15 @@ namespace TooManyLags
                 "ms (0 = native); interval=" + interval.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) +
                 "s; normal guards active; stops after five minutes.");
             Poll();
+            if (session != null) Plugin.RunSoloTestRoutine(PollSession(session));
+        }
+        private static IEnumerator PollSession(Session current)
+        {
+            while (ReferenceEquals(session, current))
+            {
+                yield return null;
+                if (ReferenceEquals(session, current)) Poll();
+            }
         }
         internal static void Poll()
         {
@@ -420,9 +435,6 @@ namespace TooManyLags
                 candidate.Patch(AccessTools.Method(typeof(MonsterAI), "UpdateTarget"), postfix: new HarmonyMethod(AccessTools.Method(typeof(FgnSoloCombatTest), "Evaluated")));
                 candidate.Patch(AccessTools.Method(typeof(MonsterAI), "UpdateAI", new[] { typeof(float) }), finalizer: new HarmonyMethod(AccessTools.Method(typeof(FgnSoloCombatTest), "Completed")));
                 hooks = candidate;
-                MobSourceHandoff.SkipLocalCommit = Vanilla;
-                MobFlightHandoff.NativeTransfer = Vanilla;
-                MobHandoffVisual.SkipPresentation = Vanilla;
             }
             catch { candidate.UnpatchSelf(); throw; }
         }
@@ -434,9 +446,12 @@ namespace TooManyLags
         }
         private static void SetMode(ZDOID id, bool vanilla)
         {
-            bool changed = modeId != id || vanillaMode != vanilla || !ReferenceEquals(modeWorld, ZDOMan.instance) || !ReferenceEquals(modeNetwork, ZNet.instance);
-            EnsureLocalHooks(); modeId = id; vanillaMode = vanilla; modeWorld = ZDOMan.instance; modeNetwork = ZNet.instance;
-            if (changed && vanilla)
+            if (modeId == id && vanillaMode == vanilla && ReferenceEquals(modeWorld, ZDOMan.instance) && ReferenceEquals(modeNetwork, ZNet.instance)) return;
+            modeId = id; vanillaMode = vanilla; modeWorld = ZDOMan.instance; modeNetwork = ZNet.instance;
+            MobSourceHandoff.SkipLocalCommit = vanilla ? (Func<ZDO, bool>)Vanilla : null;
+            MobFlightHandoff.NativeTransfer = MobSourceHandoff.SkipLocalCommit;
+            MobHandoffVisual.SkipPresentation = MobSourceHandoff.SkipLocalCommit;
+            if (vanilla)
             { MobHandoffVisual.Cancel(id); if (VanillaStarted != null) VanillaStarted(id); }
         }
         private static void Evaluated(MonsterAI __instance)
@@ -561,7 +576,8 @@ namespace TooManyLags
         }
         internal static void Reset()
         {
-            Stop("session reset", false); SoloNetworkLatency.End(); capabilities = new ConditionalWeakTable<ZRpc, Capability>(); supported = latencySupported = false; localTicket = localLatencyEpoch = 0;
+            if (session != null || localData != null || modeWorld != null || hooks != null) Stop("session reset", false);
+            SoloNetworkLatency.End(); capabilities = null; supported = latencySupported = false; localTicket = localLatencyEpoch = 0;
             terminal = null; terminalNetwork = null; modeEpoch = 0;
         }
     }

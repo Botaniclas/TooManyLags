@@ -68,8 +68,12 @@ internal static partial class FgnCombatTests
         var modernOutput=FgnCombatOwnership.RewriteTarget(modernInput);
         Assert(modernOutput.Count==2&&System.Object.Equals(modernOutput[0].operand,currentGuard),"current fallback retains native combat guard");
         Assert(((MethodInfo)modernOutput[1].operand).DeclaringType==typeof(FgnMobHandoff),"current fallback keeps identified handoff envelope");
+        modernInput.Insert(1, new CodeInstruction(System.Reflection.Emit.OpCodes.Call, currentGuard));
+        modernOutput = FgnCombatOwnership.RewriteTarget(modernInput);
+        Assert(modernOutput.Count == 3 && currentGuard.Equals(modernOutput[0].operand) && currentGuard.Equals(modernOutput[1].operand) &&
+            ((MethodInfo)modernOutput[2].operand).DeclaringType == typeof(FgnMobHandoff), "multiple native combat guards survive the handoff rewrite");
         bool unknownRejected=false;
-        try { FgnCombatOwnership.RewriteTarget(new[]{modernInput[1]}); } catch(NotSupportedException){unknownRejected=true;}
+        try { FgnCombatOwnership.RewriteTarget(new[]{modernInput[2]}); } catch(NotSupportedException){unknownRejected=true;}
         Assert(unknownRejected,"unknown fallback without fighter read or combat guard rejected");
         mob.Prefab=9876543;
         Assert(!FgnCombatOwnership.ShouldOverride(mob.m_uid),"provider-excluded companion cannot enter target ownership");
@@ -258,7 +262,7 @@ internal static partial class FgnCombatTests
         DefaultMobTests();
         InitialMobDefaults();
         IdentifiedHandoffTests(); BossTargetTests(); BoundaryTests();
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
             SoloTests();
 #endif
         MobReadinessRegressions();

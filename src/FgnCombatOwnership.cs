@@ -292,7 +292,7 @@ namespace TooManyLags
         }
         private static void Reset()
         {
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
             FgnSoloCombatTest.Reset();
 #endif
             defaultLoaded.Clear();
@@ -333,7 +333,7 @@ namespace TooManyLags
             {
                 Enabled = false; defaultLoaded.Clear(); managed.Clear(); forwarded.Clear(); watching.Clear(); receivedTargets.Clear();
                 FgnTargetEvents.Reset(); FgnAttackRetry.Reset(); FgnMobHandoff.Reset(); FgnTargetBoundary.Reset();
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
                 FgnSoloCombatTest.Reset();
 #endif
                 ResetFactions(); forwardExpiry = 0;
@@ -374,7 +374,7 @@ namespace TooManyLags
             {
                 MobSourceHandoff.Probe(peer);
                 peer.m_rpc.Invoke("TooManyLags_AI_Mode", 1); FgnTargetBoundary.Probe(peer);
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
                 FgnSoloCombatTest.Probe(peer);
 #endif
             }
@@ -388,7 +388,7 @@ namespace TooManyLags
             FgnTargetBoundary.Connect(peer);
             MobSourceHandoff.Connect(peer);
             if (FlightConnect != null) FlightConnect(peer);
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
             FgnSoloCombatTest.Connect(peer);
 #endif
             peer.m_rpc.Register<int>("TooManyLags_AI_Mode", delegate(ZRpc rpc, int mode)
@@ -398,7 +398,7 @@ namespace TooManyLags
                     if (!ZNet.instance) return;
                     if (FlightMode != null && FlightMode(peer, mode)) return;
                     if (FgnTargetBoundary.Mode(peer, mode, Active)) return;
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
                     if (FgnSoloCombatTest.Mode(peer, mode)) return;
 #endif
                     if (ZNet.instance.IsDedicated())
@@ -441,7 +441,7 @@ namespace TooManyLags
                 {
                     server.m_rpc.Invoke("TooManyLags_AI_Mode", 1); FgnTargetBoundary.Probe(server);
                     if (FlightProbe != null) FlightProbe(server);
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
                     FgnSoloCombatTest.Probe(server);
 #endif
                 }
@@ -464,7 +464,7 @@ namespace TooManyLags
             if (ZNet.instance && !ZNet.instance.IsDedicated())
             {
                 watching.Clear(); receivedTargets.Clear(); FgnTargetEvents.Reset(); FgnAttackRetry.Reset(); FgnTargetBoundary.Reset();
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
                 FgnSoloCombatTest.Reset();
 #endif
             }
@@ -514,8 +514,8 @@ namespace TooManyLags
         {
             if (!Enabled || Fgn == null || rpc == null || id.IsNone() || ZDOMan.instance == null) return true;
             ZDO data = ZDOMan.instance.GetZDO(id);
-#if TML_DEBUG_SYSTEM
-            if (FgnSoloCombatTest.Active) return true;
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
+            if (FgnSoloCombatTest.Selected(data)) return true;
 #endif
             if (data == null || !data.IsValid() || TargetAllowsOwnership(data)) return true;
             FgnMobHandoff.SendResult(rpc, "FGN_HandOffResult", new object[] { id, false, "non-player target" });
@@ -526,7 +526,7 @@ namespace TooManyLags
             Character actor = LoadedCharacter(data);
             BaseAI ai = actor ? actor.GetComponent<BaseAI>() : null;
             Character target = ai ? ai.GetTargetCreature() : null;
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
             if (FgnSoloCombatTest.Selected(data)) return !target || !target.IsDead();
 #endif
             return !target || target is Player && !target.IsDead();
@@ -541,7 +541,7 @@ namespace TooManyLags
             if (Active && Eligible(data)) MarkWatch(data);
         }
         internal static void HandoffFailure(Exception error) { Fail(error); }
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
         internal static bool SoloEligible(ZDO data, ZNetPeer peer)
         {
             if (!Active || !Participating(peer) || !Eligible(data) || !Candidate(peer, data.GetPosition()) ||
@@ -882,7 +882,7 @@ namespace TooManyLags
             ZNetPeer source = ZNet.instance.GetPeer(owner);
             if (!Eligible(data) || (!localLease && (!Participating(source) || !Candidate(source, data.GetPosition()))) ||
                 ((ServerDefaults
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
                     || FgnSoloCombatTest.Selected(data)
 #endif
                 ) ? !LoadedCharacter(data) : !TwoCandidates(data)))
@@ -910,7 +910,7 @@ namespace TooManyLags
         {
             ZNetPeer server = ZNet.instance ? ZNet.instance.GetServerPeer() : null;
             if (server == null) return 0L;
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
             long test;
             if (FgnSoloCombatTest.LocalDestination(data, out test)) return test;
 #endif
@@ -1105,7 +1105,7 @@ namespace TooManyLags
             if (owner == server && ours && !Watched(data)) CaptureLeaseTarget(data);
             if (owner != server && !Candidate(ZNet.instance.GetPeer(owner), data.GetPosition())) return true;
             if (!ShouldOverride(data.m_uid)) return true; // Optional/missing client feature retains unmodified FGN.
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
             if (FgnSoloCombatTest.Selected(data))
             {
                 long destination;
@@ -1514,7 +1514,7 @@ namespace TooManyLags
 
         internal static List<CodeInstruction> RewriteTarget(IEnumerable<CodeInstruction> source)
         {
-            List<CodeInstruction> result = new List<CodeInstruction>(); FieldInfo context = null; int replacements = 0, combatChecks = 0;
+            List<CodeInstruction> result = new List<CodeInstruction>(); FieldInfo context = null; int replacements = 0; bool hasCombatGuard = false;
             foreach (CodeInstruction original in source)
             {
                 CodeInstruction item = new CodeInstruction(original);
@@ -1525,7 +1525,7 @@ namespace TooManyLags
                 {
                     ParameterInfo[] parameters = call.GetParameters();
                     if (parameters.Length == 2 && parameters[0].ParameterType == typeof(ZDO) && parameters[1].ParameterType == typeof(double))
-                        combatChecks++;
+                        hasCombatGuard = true;
                 }
                 if (context != null && context.Name == "s_lastHitBy" && call != null && call.Name == "TryGetValue" && call.DeclaringType == context.FieldType)
                 { item.opcode = OpCodes.Call; item.operand = Fgn.TargetReader; replacements++; }
@@ -1534,7 +1534,7 @@ namespace TooManyLags
             // Current FGN no longer selects fighters in its native fallback.
             // Our prefix already handles reported targets; leave its new combat
             // and 30-second hold guards intact for peers without target reports.
-            if (replacements != 1 && !(replacements == 0 && combatChecks == 1))
+            if (replacements != 1 && !(replacements == 0 && hasCombatGuard))
                 throw new NotSupportedException("FGN combat target read changed.");
             return FgnMobHandoff.RewriteSend(result);
         }

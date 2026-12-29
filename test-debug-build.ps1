@@ -1,4 +1,4 @@
-param([string]$BepInExDirectory='C:/Users/Niclas/AppData/Roaming/Thunderstore Mod Manager/DataFolder/Valheim/profiles/Client/BepInEx')
+param([string]$BepInExDirectory='C:/Users/Niclas/AppData/Roaming/Thunderstore Mod Manager/DataFolder/Valheim/profiles/Client/BepInEx',[switch]$CurrentBuildOnly)
 $ErrorActionPreference='Stop'
 $taskCompiler=Join-Path $env:WINDIR 'Microsoft.NET/Framework/v4.0.30319/csc.exe'
 $taskDirectory=Join-Path $PSScriptRoot 'bin/debug-build-audit'
@@ -8,7 +8,9 @@ Copy-Item -LiteralPath $taskCecil -Destination $taskDirectory -Force
 $taskExe=Join-Path $taskDirectory 'DebugBuildAudit.exe'
 & $taskCompiler /nologo /target:exe /optimize+ /langversion:5 /warnaserror+ ('/reference:'+$taskCecil) ('/out:'+$taskExe) (Join-Path $PSScriptRoot 'tests/DebugBuildAudit.cs') (Join-Path $PSScriptRoot 'tests/DebugIdleAudit.cs')
 if($LASTEXITCODE -ne 0){throw 'Build boundary audit failed to compile.'}
-& $taskExe (Join-Path $PSScriptRoot 'bin/TooManyLags.dll') (Join-Path $PSScriptRoot 'bin/debug-system/TooManyLags.dll') (Join-Path (Split-Path $PSScriptRoot) 'TooManyLags-1.0.94-debug-idle/bin/debug-system/TooManyLags.dll')
+$taskInputs=@((Join-Path $PSScriptRoot 'bin/TooManyLags.dll'),(Join-Path $PSScriptRoot 'bin/debug-system/TooManyLags.dll'))
+if(!$CurrentBuildOnly){$taskInputs+=Join-Path (Split-Path $PSScriptRoot) 'TooManyLags-1.0.94-debug-idle/bin/debug-system/TooManyLags.dll'}
+& $taskExe @taskInputs
 if($LASTEXITCODE -ne 0){throw 'Compiled build boundary failed its audit.'}
 foreach($taskMode in @('bin','bin/debug-system')){
     $taskDirectory=Join-Path $PSScriptRoot $taskMode

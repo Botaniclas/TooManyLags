@@ -1,4 +1,4 @@
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
 using System;
 using System.Reflection;
 using HarmonyLib;
@@ -69,9 +69,11 @@ internal static partial class FgnCombatTests
             hooks.Patch(native.GetMethod("OnHandOff",flags),transpiler:new HarmonyMethod(typeof(FgnMobHandoff).GetMethod("RewriteResult",flags)));
 
             SoloSetup(context);int sent=old.m_rpc.Sent;for(int i=0;i<1000;i++)FgnSoloCombatTest.Poll();
-            Assert(old.m_rpc.Sent==sent&&!FgnSoloCombatTest.Active,"inactive solo polling performs no handoff work");
+            Assert(old.m_rpc.Sent==sent&&!FgnSoloCombatTest.Active&&Plugin.SoloRoutine==null,"inactive solo test schedules no loop or handoff work");
             Assert(Harmony.GetPatchInfo(typeof(MonsterAI).GetMethod("UpdateAI")).Owners.Count==1,"inactive solo test installs no AI hooks");
             SoloStart(context);Humanoid actor=ai.GetComponent<Humanoid>();Character actual=ai.GetTargetCreature();var server=ZNet.instance.ServerPeer.m_rpc;
+            var routine=Plugin.SoloRoutine;
+            Assert(routine!=null&&routine.MoveNext(),"accepted solo session schedules its update routine");
             ai.AttackAfterTarget=true;ai.UpdateAI(0.05f);
             Assert(ReferenceEquals(actual,ai.GetTargetCreature())&&actor.StartedAttacks==0,"synthetic handoff intent preserves real target and blocks same-call new attack");
             Assert(server.SoloReadies==1,"prepared source submits one readiness packet after native AI completion");
@@ -97,6 +99,7 @@ internal static partial class FgnCombatTests
             int writes=mob.OwnerWrites;bridgeCancels=MobBridgeVisual.Cancelled;
             Time.realtimeSinceStartupAsDouble=21;old.m_rpc.ReceiveSoloControl("stop");
             Assert(!FgnSoloCombatTest.Active&&mob.OwnerWrites==writes,"stopping clears test without forcing owner reset");
+            Assert(!routine.MoveNext(),"stopped session exits its update routine on the next frame");
             Assert(MobBridgeVisual.Cancelled==bridgeCancels+1,"stopping retires the selected mob presentation through protocol cancellation");
             Assert(Harmony.GetPatchInfo(typeof(MonsterAI).GetMethod("UpdateAI")).Owners.Count==1,"stopping removes temporary solo AI hooks only");
 
@@ -220,6 +223,8 @@ internal static partial class FgnCombatTests
             Client(1);server=ZNet.instance.ServerPeer.m_rpc;server.Receive(18);
             Terminal.ConsoleCommand.Commands["ai_test"](new Terminal.ConsoleEventArgs{Context=new Terminal(),Args=new[]{"ai_test"}});
             Assert(server.SoloControl=="toggle","no-argument console command delegates toggle to authoritative server state");
+            Assert(Harmony.GetPatchInfo(typeof(MonsterAI).GetMethod("UpdateAI")).Owners.Count==1,
+                "sending a console request installs no AI hooks before the server arms a mob");
             Terminal.ConsoleCommand.Commands["ai_test_v"](new Terminal.ConsoleEventArgs{Context=new Terminal(),Args=new[]{"ai_test_v","100","1.5"}});
             Assert(server.SoloControl=="start_vanilla 100 1.5","numeric-first vanilla command sends latency and interval unchanged");
             SoloSetup(context);old.m_rpc.ReceiveSoloControl("toggle");Assert(FgnSoloCombatTest.Active,"server toggle starts inactive test");

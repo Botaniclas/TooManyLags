@@ -4,8 +4,8 @@ schemaVersion = "0.0.1"
 [package]
 namespace = "Botaniclas"
 name = "TooManyLags_FGN_Addon"
-versionNumber = "2.0.0"
-description = "Less ownership lag, lower grid traffic, safer object transfers and a native enemy simulation bridge. FiresGhettoNetworking addon for dedicated servers. Install on server and all clients."
+versionNumber = "2.0.1"
+description = "Leave connection lag behind. Go beyond Server-Side Simulation with this FiresGhettoNetworking addon: local interactions and smarter Hostile Mob ownership. Install, play, and never look back. Adds compatibility with ValheimCommunityPatch."
 websiteUrl = "https://github.com/Botaniclas/TooManyLags"
 containsNsfwContent = false
 
@@ -21,6 +21,10 @@ outdir = "./outputs"
 [[build.copy]]
 source = "./bin/TooManyLags.dll"
 target = "TooManyLags.dll"
+
+[[build.copy]]
+source = "./bin/BotanicFgnVcpPatcher.dll"
+target = "patchers/BotanicFgnVcpPatcher.dll"
 
 [[build.copy]]
 source = "./CHANGELOG.md"

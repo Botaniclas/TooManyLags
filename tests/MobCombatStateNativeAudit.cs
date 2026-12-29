@@ -19,13 +19,15 @@ internal static class MobCombatStateNativeAudit
         {
             // Harmony's Mono detour asks for a Character function pointer, which
             // runs Unity-only static Animator hash initializers. A disposable
-            // test copy omits Character/Player/MonsterAI initializers. Every patched native method
+            // test copy omits Unity-dependent static initializers. Current FGN's
+            // CreatureOwnership initializer also uses ZDO's Unity quaternion.
+            // Every patched native method
             // body, field and signature remains byte-for-byte native.
             string sandbox=Path.Combine(Path.GetDirectoryName(typeof(MobCombatStateNativeAudit).Assembly.Location),"native-static-seam");Directory.CreateDirectory(sandbox);
             string gameCopy=Path.Combine(sandbox,"assembly_valheim.dll");
             using(var copy=AssemblyDefinition.ReadAssembly(Path.Combine(args[1],"assembly_valheim.dll")))
             {
-                foreach(string name in new[]{"Character","Player","MonsterAI"})
+                foreach(string name in new[]{"Character","Player","MonsterAI","ZDO"})
                 {
                     var init=copy.MainModule.Types.Single(t=>t.Name==name).Methods.Single(m=>m.Name==".cctor");
                     init.Body.Instructions.Clear();init.Body.ExceptionHandlers.Clear();init.Body.Variables.Clear();init.Body.Instructions.Add(Instruction.Create(OpCodes.Ret));
@@ -74,7 +76,7 @@ internal static class MobCombatStateNativeAudit
                 Check(!type.Methods.Any(m=>m.Name=="Update"||m.Name=="Tick"),"combat continuity adds permanent timer polling");
             }
             Console.WriteLine("PASS: "+checks+" actual combat-state native contracts: private fields, four RPCs, routed-address scope, FGN duplicate suppression, backstab period and no health replay.");
-            Console.WriteLine("LIMIT: disposable native copy omits Character/Player/MonsterAI Unity-only static initializers; all patched method bodies remain native. No live Unity transport/physics claims.");
+            Console.WriteLine("LIMIT: disposable native copy omits Character/Player/MonsterAI/ZDO Unity-only static initializers; all patched method bodies remain native. No live Unity transport/physics claims.");
         }
         catch(Exception error){Console.Error.WriteLine(error);Environment.ExitCode=1;}
     }

@@ -18,7 +18,7 @@ $taskSources += @('src\FgnTargetBoundary.cs','tests\CombatBoundaryTests.cs') | F
 $taskSources += @('src\FgnSoloCombatTest.cs','tests\CombatSoloTests.cs') | ForEach-Object { Join-Path $PSScriptRoot $_ }
 $taskSources += Join-Path $PSScriptRoot 'tests\CombatReadinessRegressionTests.cs'
 $taskAssembly = Join-Path $taskTests ('CombatRegression-' + [Guid]::NewGuid().ToString('N') + '.dll')
-$taskCompileOutput = @(& $taskCompiler '/nologo' ('/define:' + $(if ($DebugSystem) {'TML_DEBUG_SYSTEM'} else {'TML_NORMAL_BUILD'})) '/target:exe' '/optimize+' '/langversion:5' '/warnaserror+' ('/reference:' + $taskHarmony) ('/out:' + $taskAssembly) $taskSources 2>&1)
+$taskCompileOutput = @(& $taskCompiler '/nologo' ('/define:TML_SOLO_TEST;' + $(if ($DebugSystem) {'TML_DEBUG_SYSTEM'} else {'TML_NORMAL_BUILD'})) '/target:exe' '/optimize+' '/langversion:5' '/warnaserror+' ('/reference:' + $taskHarmony) ('/out:' + $taskAssembly) $taskSources 2>&1)
 if ($LASTEXITCODE -ne 0) {
     $taskCompileOutput | Write-Output
     Write-Output ('Combat fixture compiler exit=' + $LASTEXITCODE + '; outputExists=' + (Test-Path -LiteralPath $taskAssembly) +

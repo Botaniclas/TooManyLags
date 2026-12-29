@@ -159,17 +159,14 @@ internal static class DebugBuildAudit
     {
         using (var normal = AssemblyDefinition.ReadAssembly(args[0]))
         using (var debug = AssemblyDefinition.ReadAssembly(args[1]))
-        using (var baseline = AssemblyDefinition.ReadAssembly(args[2]))
+        using (var baseline = args.Length > 2 ? AssemblyDefinition.ReadAssembly(args[2]) : null)
         {
             var normalTypes = Types(normal).Where(t => !t.FullName.StartsWith("<PrivateImplementationDetails>", StringComparison.Ordinal)).ToDictionary(t => t.FullName);
             var debugTypes = Types(debug).Where(t => !t.FullName.StartsWith("<PrivateImplementationDetails>", StringComparison.Ordinal)).ToDictionary(t => t.FullName);
-            var oldMethods = Types(baseline).SelectMany(t => t.Methods).ToDictionary(m => m.FullName);
-            Check(!normalTypes.Keys.Any(TestType), "normal build contains test types");
+            var oldMethods = baseline == null ? new Dictionary<string, MethodDefinition>() :
+                Types(baseline).SelectMany(t => t.Methods).ToDictionary(m => m.FullName);
+            Check(normalTypes.ContainsKey("TooManyLags.FgnSoloCombatTest") && normalTypes.ContainsKey("TooManyLags.SoloNetworkLatency"), "normal build lacks the admin command or latency driver");
             Check(debugTypes.ContainsKey("TooManyLags.FgnSoloCombatTest") && debugTypes.ContainsKey("TooManyLags.SoloNetworkLatency"), "debug modules missing");
-            Check(!normal.MainModule.GetTypeReferences().Any(t => TestType(t.FullName)), "normal metadata references tests");
-            Check(!normal.MainModule.GetMemberReferences().Any(m => TestType(m.FullName)), "normal member reference points to tests");
-            var forbiddenMethods = new[]{"SoloEligible","SoloEligiblePending","SoloPrepare","HoldForSolo"};
-            var forbiddenStrings = new[]{"ai_test","ai_test_v","ai_test_vanilla","tml_ai_test","TooManyLags_AI_Solo","MOB TEST:",".solo-latency",".solo-combat-test"};
             int debugCompared = 0, normalCompared = 0;
             foreach (var type in debugTypes.Values.Where(t => !TestType(t.FullName)))
             {
@@ -177,33 +174,23 @@ internal static class DebugBuildAudit
                 Check(normalTypes.TryGetValue(type.FullName, out retained), "non-test type removed: " + type.FullName);
                 foreach (var method in type.Methods)
                 {
-                    bool omitted = forbiddenMethods.Contains(method.Name) || (type.FullName == "TooManyLags.MobCollisionReadiness" &&
+                    bool omitted = (type.FullName == "TooManyLags.MobCollisionReadiness" &&
                         (method.Name == "AfterMob" || method.Name == "Describe"));
                     if (!DiagnosticMethod(method))
                         Check(retained.Methods.Any(m => m.FullName == method.FullName) != omitted, "unexpected method removal/retention: " + method.FullName);
                 }
                 foreach (var field in type.Fields)
                 {
-                    bool omitted = DiagnosticField(field) || Metric(field) || (type.FullName == "TooManyLags.FgnTargetBoundary/Intent" && field.Name == "Solo") ||
+                    bool omitted = DiagnosticField(field) || Metric(field) ||
                         (type.FullName == "TooManyLags.MobCollisionReadiness" && new[]{"selectedCalls","selectedBlocked","traced","tracedOwner","tracedRevision","tracedAt","lastAllowed"}.Contains(field.Name));
                     Check(retained.Fields.Any(f => f.Name == field.Name && f.FieldType.FullName == field.FieldType.FullName) != omitted,
                         "unexpected field removal/retention: " + field.FullName);
                 }
             }
-            foreach (var type in normalTypes.Values)
+            foreach (var type in normalTypes.Values.Where(t => !TestType(t.FullName)))
             {
-                Check(!type.Fields.Any(f => TestType(f.FieldType.FullName)), "test field signature: " + type.FullName);
                 foreach (var method in type.Methods)
                 {
-                    Check(!forbiddenMethods.Contains(method.Name), "test helper in normal build: " + method.FullName);
-                    Check(!TestType(method.ReturnType.FullName) && !method.Parameters.Any(p => TestType(p.ParameterType.FullName)), "test signature: " + method.FullName);
-                    if (method.HasBody) foreach (var instruction in method.Body.Instructions)
-                    {
-                        var member = instruction.Operand as MemberReference;
-                        Check(member == null || !TestType(member.FullName), "test instruction: " + method.FullName);
-                        var text = instruction.Operand as string;
-                        Check(text == null || !forbiddenStrings.Any(text.Contains), "test command/RPC/hook/log string: " + method.FullName);
-                    }
                     if (VariantMethod(method)) continue;
                     var other = debugTypes[type.FullName].Methods.Single(m => m.FullName == method.FullName);
                     if (DiagnosticMethod(other)) continue;
@@ -211,7 +198,7 @@ internal static class DebugBuildAudit
                     normalCompared++;
                 }
             }
-            foreach (var method in debugTypes.Values.SelectMany(t => t.Methods))
+            foreach (var method in baseline == null ? Enumerable.Empty<MethodDefinition>() : debugTypes.Values.SelectMany(t => t.Methods))
             {
                 if (DiagnosticMethod(method)) continue;
                 if (method.DeclaringType.FullName == "TooManyLags.MobBridgePlacement" ||
@@ -287,7 +274,6 @@ internal static class DebugBuildAudit
             Check(!collision.Methods.Any(m => m.Name == "AfterMob" || m.Name == "Describe"), "test-only PUP postfix remains");
             Check(!collision.Fields.Any(f => new[]{"selectedCalls","selectedBlocked","traced","tracedOwner","tracedRevision","tracedAt","lastAllowed"}.Contains(f.Name)), "PUP trace state remains");
             Check(collision.Methods.Any(m => m.Name == "BeforeMob") && collision.Methods.Any(m => m.Name == "Ready"), "real collision guard removed");
-            Check(!normalTypes["TooManyLags.FgnTargetBoundary/Intent"].Fields.Any(f => f.Name == "Solo"), "test intent flag remains");
             foreach(var type in normalTypes.Values)Check(!type.Fields.Any(Metric),"test statistic retained in normal build: "+type.FullName);
             var pluginUpdate = normalTypes["TooManyLags.Plugin"].Methods.Single(m => m.Name == "Update");
             Check(!pluginUpdate.Body.Instructions.Any(i => i.Operand is MethodReference && TestType(((MethodReference)i.Operand).FullName)), "test polling remains");
@@ -297,8 +283,9 @@ internal static class DebugBuildAudit
                 Check(normalTypes.ContainsKey("TooManyLags."+bridge), "Release lost native simulation bridge: "+bridge);
             DebugIdleAudit.Run(normal);
             DebugIdleAudit.RunDebug(debug);
-            Console.WriteLine("PASS: " + checks + " compiled build-boundary assertions; " + debugCompared +
-                " debug methods match verified .94 (version metadata normalized); " + normalCompared + " unrelated normal/debug methods match exactly. Native bridge retained; no release test types, references, commands, RPCs, polls or PUP tracing.");
+            string comparison = baseline == null ? "" : debugCompared + " debug methods match verified .94 (version metadata normalized); ";
+            Console.WriteLine("PASS: " + checks + " compiled build-boundary assertions; " + comparison +
+                normalCompared + " shared normal/debug methods match exactly. Both builds retain ai_test and the native bridge. Release omits detailed diagnostics and PUP tracing.");
         }
     }
 }

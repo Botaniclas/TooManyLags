@@ -55,18 +55,18 @@ internal static class DebugIdleAudit
             string[] names = pair.Split(':');
             Check(types[names[0]].Methods.Single(m => m.Name == names[1]).Body.Instructions.All(i => i.OpCode == OpCodes.Ret || i.OpCode == OpCodes.Nop), "Disabled sink does work: " + pair);
         }
-        bool debug = types.ContainsKey("TooManyLags.FgnSoloCombatTest");
-        if (debug)
-        {
-            IdleGuard(types["TooManyLags.FgnSoloCombatTest"].Methods.Single(m => m.Name == "Poll"), "session");
-            IdleGuard(types["TooManyLags.SoloNetworkLatency"].Methods.Single(m => m.Name == "Poll"), "state");
-            var after = types["TooManyLags.MobCollisionReadiness"].Methods.Single(m => m.Name == "AfterMob");
-            Check(Calls(after).First().Name == "get_Active" && after.Body.Instructions.TakeWhile(i => i.OpCode != OpCodes.Ret).Count(i => i.Operand is MethodReference) == 1,
-                "PUP diagnostic postfix touches Unity before active-test guard");
-            Check(Calls(types["TooManyLags.FgnSoloCombatTest"].Methods.Single(m => m.Name == "Message")).Any(c => c.Name == "Invoke"), "Explicit test command no longer replies to requesting console");
-            Check(Calls(types["TooManyLags.SoloNetworkLatency"].Methods.Single(m => m.Name == "Bound")).Any(c => c.Name == "Warn"), "Artificial-latency buffer failure became silent");
-        }
-        else Check(!types.ContainsKey("TooManyLags.SoloNetworkLatency") && !types["TooManyLags.MobCollisionReadiness"].Methods.Any(m => m.Name == "AfterMob"), "Release retains idle test features");
+        var solo = types["TooManyLags.FgnSoloCombatTest"];
+        var latency = types["TooManyLags.SoloNetworkLatency"];
+        IdleGuard(solo.Methods.Single(m => m.Name == "Poll"), "session");
+        IdleGuard(latency.Methods.Single(m => m.Name == "Poll"), "state");
+        Check(!types["TooManyLags.MobCollisionReadiness"].Methods.Any(m => m.Name == "AfterMob"), "Release retains PUP diagnostics");
+        Check(!Calls(types["TooManyLags.Plugin"].Methods.Single(m => m.Name == "Update"))
+            .Any(c => c.DeclaringType.FullName == solo.FullName || c.DeclaringType.FullName == latency.FullName), "Normal frame loop runs a solo-test callback");
+        Check(Calls(solo.Methods.Single(m => m.Name == "Start")).Any(c => c.Name == "RunSoloTestRoutine") &&
+            Calls(latency.Methods.Single(m => m.Name == "Start")).Any(c => c.Name == "RunSoloTestRoutine"),
+            "Solo-test polling is scheduled by the validated start paths");
+        Check(Calls(solo.Methods.Single(m => m.Name == "Message")).Any(c => c.Name == "Invoke"), "Explicit test command no longer replies to requesting console");
+        Check(Calls(latency.Methods.Single(m => m.Name == "Bound")).Any(c => c.Name == "Warn"), "Artificial-latency buffer failure became silent");
         var protocol = types["TooManyLags.MobBridgeProtocol"];
         Check(Calls(protocol.Methods.Single(m => m.Name == "PollRate")).Any(c => c.Name == "Invoke"), "Required pre-handoff simulation rate cache disabled");
         Check(Calls(protocol.Methods.Single(m => m.Name == "PollRate")).Any(c => c.Name == "Connected") &&

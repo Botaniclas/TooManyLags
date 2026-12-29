@@ -21,6 +21,11 @@ $taskMonoHost = Join-Path $taskOutput 'CommunityPatchMonoHost.exe'
 if ($LASTEXITCODE -ne 0) { throw 'CommunityPatch Mono host compilation failed.' }
 & $taskMonoHost $taskExe (Join-Path $ValheimDirectory 'valheim_Data/Managed') (Join-Path $ValheimDirectory 'MonoBleedingEdge/EmbedRuntime') (Join-Path $ValheimDirectory 'MonoBleedingEdge/etc')
 if ($LASTEXITCODE -ne 0) { throw 'CommunityPatch integration fixtures failed on Valheim Mono.' }
+$taskCurrentExe = Join-Path $taskOutput 'CommunityPatchSceneTests-WithoutStability.exe'
+& $taskCompiler /nologo /target:exe /define:FGN_WITHOUT_STABILITY /optimize+ /warnaserror+ /langversion:5 ('/reference:'+(Join-Path $taskCore '0Harmony.dll')) ('/reference:'+(Join-Path $taskCore 'BepInEx.dll')) ('/out:'+$taskCurrentExe) $taskSources
+if ($LASTEXITCODE -ne 0) { throw 'CommunityPatch integration fixture without FGN stability compilation failed.' }
+& $taskMonoHost $taskCurrentExe (Join-Path $ValheimDirectory 'valheim_Data/Managed') (Join-Path $ValheimDirectory 'MonoBleedingEdge/EmbedRuntime') (Join-Path $ValheimDirectory 'MonoBleedingEdge/etc')
+if ($LASTEXITCODE -ne 0) { throw 'CommunityPatch integration fixtures without FGN stability failed on Valheim Mono.' }
 $taskCache = Join-Path (Split-Path (Split-Path (Split-Path $BepInExDirectory))) 'cache'
 $taskVcp = Join-Path $taskCache 'MidnightMods-ValheimCommunityPatch/0.37.0/plugins/ValheimCommunityPatch.dll'
 if (-not (Test-Path -LiteralPath $taskVcp)) { $taskVcp = Join-Path $taskCache 'MidnightMods-ValheimCommunityPatch/0.37.0/ValheimCommunityPatch.dll' }

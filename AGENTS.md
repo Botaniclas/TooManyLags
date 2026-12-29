@@ -13,8 +13,9 @@
 # Optional debug system
 
 - Local builds, verification and test packages default to debug. `build.ps1` defines `TML_DEBUG_SYSTEM` and writes `bin/debug-system/TooManyLags.dll`; `-DebugSystem` remains a compatible explicit spelling.
-- Debug builds also define `TML_BRIDGE_DIAGNOSTICS`: AI-test messages, bridge summaries, client diagnostic relay and scoped bridge measurements are enabled independently of EnableLogs. Release builds omit these calls, argument formatting and instrumentation; errors/warnings and explicit console responses remain.
-- Only `build.ps1 -Release` compiles without the test system, into `bin/TooManyLags.dll`. Keep test-only code behind its compile symbol. Native simulation bridge uses TML_MOB_BRIDGE in both variants; normal safeguards/visual smoothing/EnableLogs remain independent.
+- Both variants include the admin `ai_test` commands and artificial latency under `TML_SOLO_TEST`. Keep test hooks and update routines scoped to an accepted test.
+- Debug builds also define `TML_BRIDGE_DIAGNOSTICS` for AI-test messages, bridge summaries, client diagnostic relay and scoped bridge measurements even with EnableLogs off. Release builds omit detailed diagnostics and retain errors, warnings and console responses.
+- Use `build.ps1 -Release` for `bin/TooManyLags.dll`. The native simulation bridge uses `TML_MOB_BRIDGE` in both variants.
 - `verify.ps1` checks the debug development build. `verify.ps1 -Release` prepares and checks both modes, including normal-build omission, before publication. `package.ps1` defaults to debug; `package.ps1 -Release` requires a verified release receipt. The publish helper rejects debug packages/receipts.
 - Install one variant per endpoint. Do not publish without explicit user authorization; normal release publication also includes its Git push.
 

@@ -1,6 +1,7 @@
 param(
     [string]$BepInExDirectory='C:/Users/Niclas/AppData/Roaming/Thunderstore Mod Manager/DataFolder/Valheim/profiles/Client/BepInEx',
-    [string]$ValheimDirectory='D:/Steam-Bibliotheksordner/steamapps/common/Valheim'
+    [string]$ValheimDirectory='D:/Steam-Bibliotheksordner/steamapps/common/Valheim',
+    [switch]$CurrentBuildOnly
 )
 $ErrorActionPreference='Stop'
 $taskCompiler=Join-Path $env:WINDIR 'Microsoft.NET/Framework/v4.0.30319/csc.exe'
@@ -12,7 +13,7 @@ $taskExe=Join-Path $taskOutput 'DiagnosticLoggingAudit.exe'
 & $taskCompiler /nologo /target:exe /optimize+ /warnaserror+ /langversion:5 ('/reference:'+$taskCecil) ('/out:'+$taskExe) (Join-Path $PSScriptRoot 'tests/DiagnosticLoggingAudit.cs')
 if($LASTEXITCODE -ne 0){throw 'Diagnostic audit compilation failed.'}
 $taskDll=Join-Path $PSScriptRoot 'bin/TooManyLags.dll'
-$taskPrior=Join-Path (Split-Path $PSScriptRoot) 'TooManyLags-1.0.80-flight-handoff/bin/TooManyLags.dll'
+$taskPrior=if($CurrentBuildOnly){'-'}else{Join-Path (Split-Path $PSScriptRoot) 'TooManyLags-1.0.80-flight-handoff/bin/TooManyLags.dll'}
 & $taskExe $taskDll $taskPrior $PSScriptRoot
 if($LASTEXITCODE -ne 0){throw 'Diagnostic/logging regressions failed.'}
 $taskHost=Join-Path $taskOutput 'DiagnosticMonoHost.exe'

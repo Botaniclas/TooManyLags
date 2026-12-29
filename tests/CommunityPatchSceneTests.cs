@@ -189,16 +189,26 @@ internal static class CommunityPatchSceneTests
             var rpc = new ZRoutedRpc(); rpc.RouteRPC();
             var world = new ZDOMan(); world.RemovePeer();
             var scene = new ZNetScene(); scene.Shutdown();
-            Check(body.Parks == 1 && body.Fixes == 1 && grave.Guards == 1 && wear.Guards == 1 && rpc.Guards == 1 && world.Cleanups == 1 && scene.Cleanups == 1,
-                "all seven simulation dispatchers activate their original branches");
+            Check(body.Parks == 1 && body.Fixes == 1 && grave.Guards == 1 && world.Cleanups == 1 && scene.Cleanups == 1,
+                "all common simulation dispatchers activate their original branches");
+#if FGN_WITHOUT_STABILITY
+            Check(wear.Guards == 0 && rpc.Guards == 0 && rpc.Routed == 1, "retired stability hooks are absent and independent RPC routing remains active");
+#else
+            Check(wear.Guards == 1 && rpc.Guards == 1, "legacy stability dispatchers activate their original guards");
+#endif
             for (int i = 0; i < 3; i++) FgnSimulationStartup.SynchronizeHooks(own, true);
             zone.Update(); body.CustomFixedUpdate();
             Check(zone.Loads == 2 && body.Parks == 2 && body.Fixes == 2, "repeated setup never duplicates callbacks");
             Check(!FiresGhettoNetworkMod.FgnHooks.BroadOwnership, "native broad/selective snapshot branches stay off");
             FgnSimulationStartup.SynchronizeHooks(own, false);
             zone.Update(); body.CustomFixedUpdate(); grave.Awake(); wear.UpdateSupport(); rpc.RouteRPC(); world.RemovePeer(); scene.Shutdown();
-            Check(zone.Loads == 2 && body.Parks == 2 && body.Fixes == 2 && grave.Guards == 1 && wear.Guards == 1 && rpc.Guards == 1 && world.Cleanups == 1 && scene.Cleanups == 1,
+            Check(zone.Loads == 2 && body.Parks == 2 && body.Fixes == 2 && grave.Guards == 1 && world.Cleanups == 1 && scene.Cleanups == 1,
                 "no-simulation mode disables only simulation branches, even while native attachment records remain");
+#if FGN_WITHOUT_STABILITY
+            Check(rpc.Routed == 2, "disabling simulation leaves independent RPC routing installed");
+#else
+            Check(wear.Guards == 1 && rpc.Guards == 1, "disabling simulation also stops legacy stability guards");
+#endif
             Check(zone.Profiles == (profile ? 5 : 0) && world.Network == 2, "independent profiling and networking survive simulation disable");
             FgnSimulationStartup.SynchronizeHooks(own, true); zone.Update();
             Check(zone.Loads == 3, "a pre-world enable after disable resumes the single existing zone hook");
@@ -248,8 +258,8 @@ internal sealed class ZNetScene
 internal sealed class ZoneSystem { internal int Loads, Profiles; [MethodImpl(MethodImplOptions.NoInlining)] public void Update() { } }
 internal sealed class ZDOMan { internal int Cleanups, Network; [MethodImpl(MethodImplOptions.NoInlining)] public void RemovePeer() { } }
 internal sealed class TombStone { internal int Guards; [MethodImpl(MethodImplOptions.NoInlining)] public void Awake() { } }
-internal sealed class ZRoutedRpc { internal int Guards; [MethodImpl(MethodImplOptions.NoInlining)] public void RouteRPC() { } }
-internal sealed class WearNTear { internal int Guards; [MethodImpl(MethodImplOptions.NoInlining)] public void UpdateSupport() { } }
+internal sealed class ZRoutedRpc { internal int Guards = 0, Routed = 0; [MethodImpl(MethodImplOptions.NoInlining)] public void RouteRPC() { } }
+internal sealed class WearNTear { internal int Guards = 0; [MethodImpl(MethodImplOptions.NoInlining)] public void UpdateSupport() { } }
 internal sealed class Ship { internal int Parks, Fixes; [MethodImpl(MethodImplOptions.NoInlining)] public void CustomFixedUpdate() { } }
 namespace FiresGhettoNetworkMod
 {
@@ -269,20 +279,39 @@ namespace FiresGhettoNetworkMod
             Harmony.Patch(AccessTools.Method(typeof(ZNetScene), "CreateDestroyObjects"), prefix: new HarmonyMethod(typeof(ServerAuthorityPatches), "Prefix"));
         }
     }
-    internal static class ServerStabilityPatches { }
     internal static class ServerShipSimulationPatches { }
     internal static class ShipFixesGroup { }
+#if !FGN_WITHOUT_STABILITY
+    internal static class ServerStabilityPatches { }
+#endif
     internal static class FgnHooks
     {
-        private static bool s_serverAuthority, s_stability, s_shipSim, s_shipFixes, s_ownershipV2, s_ownershipV3, profile;
+        private static bool s_serverAuthority, s_shipSim, s_shipFixes, s_ownershipV2, s_ownershipV3, profile;
+#if !FGN_WITHOUT_STABILITY
+        private static bool s_stability;
+#endif
         private static readonly HashSet<Type> attached = new HashSet<Type>();
         private static bool On(Type type) { return attached.Contains(type); }
         internal static bool BroadOwnership { get { return s_ownershipV2 || s_ownershipV3; } }
-        internal static bool SimulationSnapshot { get { return s_serverAuthority || s_stability || s_shipSim || s_shipFixes; } }
+        internal static bool SimulationSnapshot { get { return s_serverAuthority || s_shipSim || s_shipFixes
+#if !FGN_WITHOUT_STABILITY
+            || s_stability
+#endif
+            ; } }
         internal static void Reset()
-        { attached.Clear(); s_serverAuthority = s_stability = s_shipSim = s_shipFixes = s_ownershipV2 = s_ownershipV3 = profile = false; }
+        {
+            attached.Clear(); s_serverAuthority = s_shipSim = s_shipFixes = s_ownershipV2 = s_ownershipV3 = profile = false;
+#if !FGN_WITHOUT_STABILITY
+            s_stability = false;
+#endif
+        }
         internal static void RecordSimulation()
-        { foreach (Type type in new[] { typeof(ServerAuthorityPatches), typeof(ServerStabilityPatches), typeof(ServerShipSimulationPatches), typeof(ShipFixesGroup) }) attached.Add(type); }
+        {
+            foreach (Type type in new[] { typeof(ServerAuthorityPatches), typeof(ServerShipSimulationPatches), typeof(ShipFixesGroup) }) attached.Add(type);
+#if !FGN_WITHOUT_STABILITY
+            attached.Add(typeof(ServerStabilityPatches));
+#endif
+        }
         internal static void InstallInitial(bool profiling)
         {
             profile = profiling;
@@ -316,10 +345,16 @@ namespace FiresGhettoNetworkMod
         [HarmonyPatch]
         private static class ZRoutedRpcRouteRPC
         {
+#if FGN_WITHOUT_STABILITY
+            [HarmonyPrefix, HarmonyPatch(typeof(ZRoutedRpc), "RouteRPC")]
+            private static void Prefix(ZRoutedRpc __instance) { __instance.Routed++; }
+#else
             private static bool Prepare() { return s_stability; }
             [HarmonyPrefix, HarmonyPatch(typeof(ZRoutedRpc), "RouteRPC")]
             private static void Prefix(ZRoutedRpc __instance) { if (s_stability) __instance.Guards++; }
+#endif
         }
+#if !FGN_WITHOUT_STABILITY
         [HarmonyPatch]
         private static class WearNTearUpdateSupport
         {
@@ -327,6 +362,7 @@ namespace FiresGhettoNetworkMod
             [HarmonyPrefix, HarmonyPatch(typeof(WearNTear), "UpdateSupport")]
             private static void Prefix(WearNTear __instance) { if (s_stability) __instance.Guards++; }
         }
+#endif
         [HarmonyPatch]
         private static class ShipCustomFixedUpdate
         {

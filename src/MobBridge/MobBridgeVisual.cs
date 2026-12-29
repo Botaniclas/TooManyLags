@@ -256,7 +256,7 @@ namespace TooManyLags
             if (samples.Count < 2 || data == null || !data.IsValid() || data.IsOwner() ||
                 data.GetOwner() != descriptor.Destination || data.OwnerRevision != descriptor.Revision + 1U ||
                 ZNet.instance == null || ZNet.instance.IsServer() || Application.isBatchMode) return false;
-#if TML_DEBUG_SYSTEM
+#if TML_SOLO_TEST || TML_DEBUG_SYSTEM
             if (FgnSoloCombatTest.Vanilla(data)) return false;
 #endif
             ZNetView view = ZNetScene.instance ? ZNetScene.instance.FindInstance(data) : null;

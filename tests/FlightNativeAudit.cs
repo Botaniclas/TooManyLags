@@ -17,7 +17,22 @@ internal static class FlightNativeAudit
     {
         try
         {
-            paths=new[]{args[1],args[2],Path.GetDirectoryName(args[0]),Path.GetDirectoryName(args[3])};AppDomain.CurrentDomain.AssemblyResolve+=Resolve;
+            string sandbox = Path.Combine(Path.GetDirectoryName(typeof(FlightNativeAudit).Assembly.Location), "flight-static-seam");
+            Directory.CreateDirectory(sandbox);
+            string gameCopy = Path.Combine(sandbox, "assembly_valheim.dll");
+            string originalGame = Path.Combine(args[1], "assembly_valheim.dll");
+            using (var copy = AssemblyDefinition.ReadAssembly(originalGame))
+            {
+                var zdo = copy.MainModule.Types.Single(type => type.Name == "ZDO");
+                var initializer = zdo.Methods.Single(method => method.Name == ".cctor");
+                initializer.Body.Instructions.Clear();
+                initializer.Body.Variables.Clear();
+                initializer.Body.ExceptionHandlers.Clear();
+                initializer.Body.GetILProcessor().Emit(OpCodes.Ret);
+                copy.Write(gameCopy);
+            }
+            paths=new[]{sandbox,args[1],args[2],Path.GetDirectoryName(args[0]),Path.GetDirectoryName(args[3])};AppDomain.CurrentDomain.AssemblyResolve+=Resolve;
+            Assembly game = Assembly.LoadFrom(gameCopy);
             Assembly addon=Assembly.LoadFrom(args[0]),fgn=Assembly.LoadFrom(args[3]);Type module=addon.GetType("TooManyLags.MobFlightHandoff",true);
             try
             {
@@ -25,7 +40,6 @@ internal static class FlightNativeAudit
                 Check(module.GetField("hooks",All).GetValue(null)!=null,"native flight field delegates or hook installation failed");
                 Type creature=fgn.GetType("FiresGhettoNetworkMod.CreatureOwnership",true);
                 Check(Harmony.GetPatchInfo(creature.GetMethod("OnHandOff",All)).Transpilers.Any(p=>p.PatchMethod.DeclaringType==module),"actual native final commit transpiler missing");
-                Assembly game=Assembly.LoadFrom(Path.Combine(args[1],"assembly_valheim.dll"));
                 Check(Harmony.GetPatchInfo(game.GetType("ZDOMan").GetMethod("RPC_ZDOData",All)).Postfixes.Any(p=>p.PatchMethod.DeclaringType==module),"receive hook absent");
                 Check(Harmony.GetPatchInfo(game.GetType("BaseAI").GetMethod("Awake",All)).Postfixes.Any(p=>p.PatchMethod.DeclaringType==module),"late initialization hook absent");
             }
@@ -53,7 +67,7 @@ internal static class FlightNativeAudit
                     Check(native.MainModule.Types.Single(t=>t.Name=="BaseAI").Fields.Any(f=>f.Name==field),"native timer/goal field absent: "+field);
             }
             Console.WriteLine("PASS: "+checks+" actual flight contracts; field delegates and four Harmony hooks installed/removed under Valheim Mono.");
-            Console.WriteLine("LIMIT: native field/IL/Harmony contracts verified, not real Unity flight, physics, packet timing or camera playback.");
+            Console.WriteLine("LIMIT: disposable game copy omits ZDO's Unity-only initializer; no live Unity flight, physics, packets or camera playback.");
         }
         catch(Exception error){Console.Error.WriteLine(error);Environment.ExitCode=1;}
     }

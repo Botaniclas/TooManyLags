@@ -8,7 +8,7 @@ Rebuilt ownership handling with less grid traffic, safer object transfers and a 
 
 2.0 also carries movement and animation state through ownership changes, including server-to-player transfers. It preserves locomotion and joins matching attacks at their current phase, while staged setup reduces one-time work at the first handoff. A finite recording reserve covers some unexpected delay; updates that arrive too late can still require slowing or waiting.
 
-`PhysicsObjects` covers movable props and destructible sources such as trees and logs. **Update the dedicated server and all clients together.** The simulation bridge is enabled by default through `EnableMobHandoffVisualBridge`; set it to false on the server and restart to use native presentation. The standard release includes the bridge but omits development test commands and routine bridge diagnostics. See [CHANGELOG.md](https://github.com/Botaniclas/TooManyLags/blob/main/CHANGELOG.md) for the complete 2.0 overview.
+`PhysicsObjects` covers movable props and destructible sources such as trees and logs. **Update the dedicated server and all clients together.** The simulation bridge is enabled by default through `EnableMobHandoffVisualBridge`. Set it to false on the server and restart to use native presentation. See [CHANGELOG.md](https://github.com/Botaniclas/TooManyLags/blob/main/CHANGELOG.md) for the complete 2.0 overview.
 
 ## Choose your version
 
@@ -21,18 +21,20 @@ Rebuilt ownership handling with less grid traffic, safer object transfers and a 
 
 ## Quick install
 
-1. Install **BepInEx, [FiresGhettoNetworking](https://thunderstore.io/c/valheim/p/VerdantsAscent/FiresGhettoNetworking/) and the same TooManyLags version on the dedicated server and every client**. For manual installation, put `TooManyLags.dll` in `BepInEx/plugins/TooManyLags/`.
+1. Install **BepInEx, [FiresGhettoNetworking](https://thunderstore.io/c/valheim/p/VerdantsAscent/FiresGhettoNetworking/) and the same TooManyLags version on the dedicated server and every client**. For manual installation, put `TooManyLags.dll` in `BepInEx/plugins/TooManyLags/` and `BotanicFgnVcpPatcher.dll` in `BepInEx/patchers/`.
 2. Start the server and play. TooManyLags automatically applies the required FiresGhettoNetworking session settings. Both mods' defaults, with FiresGhettoNetworking Auto-Tune, are the recommended starting point; fine-tuning remains available.
 
 **Server-Side Simulation is enabled by default and increases server CPU usage.** For a weak server CPU, use the mode recommended above.
 
-**ValheimCommunityPatch compatibility is built in.** With the default automatic Server-Side Simulation setup, TooManyLags coordinates conflicting loading optimisations on the dedicated server so both mods can run together. The unload crash guard keeps its setting; client-side CommunityPatch optimisations are unchanged. Requirements and supported interfaces are explained in the **[Wiki](https://thunderstore.io/c/valheim/p/Botaniclas/TooManyLags_FGN_Addon/wiki)**.
+**ValheimCommunityPatch compatibility is built in.** The bundled preloader checks FGN's startup methods and restores compatibility in memory when FGN blocks VCP. Keep the official FGN DLL installed. On dedicated servers, TooManyLags uses VCP's fix-control API to coordinate which mod schedules scene objects when Server-Side Simulation is enabled. The unload crash guard keeps its setting. See the [Wiki](https://thunderstore.io/c/valheim/p/Botaniclas/TooManyLags_FGN_Addon/wiki).
 
 **Optional PUP FPS support is built in.** With PUP FPS installed, TooManyLags includes BotanicPupPatch's collision and building-stability guards. Set `EnablePupCompatibility=false` locally and restart to disable them (default true). Missing dependencies or a separate BotanicPupPatch automatically disable the embedded module, with no guard hooks or runtime work.
 
 ## See it in action
 
 White objects belong to the server; purple objects belong to the player in these recordings. Colours are shown with the optional [BotanicOwnerDebug](https://thunderstore.io/c/valheim/p/Botaniclas/BotanicOwnerDebug/) tool.
+
+For local testing and troubleshooting, BotanicOwnerDebug can show handoff phases during `ai_test`. The optional TooManyLags debug build adds detailed logs.
 
 **Ownership from above**
 
@@ -55,6 +57,8 @@ The same three players explore a base in four modes. Cell colours show ownership
 ## Configuration
 
 Defaults should work well. Find configuration, admin commands and compatibility details in the **[Thunderstore Wiki](https://thunderstore.io/c/valheim/p/Botaniclas/TooManyLags_FGN_Addon/wiki)**. Gameplay settings are configured on the server.
+
+Server admins can run `ai_test 500 1.5` from the client console to test mob handoffs at a target RTT of 500 ms, with 1.5 seconds between requests. Run it while alone on the server near a hostile mob. Use `ai_test status` or `ai_test stop`.
 
 `AutoConfigureFiresGhettoNetworking=true` provides automatic quick-start setup. Set false on the server only if you will configure the required FiresGhettoNetworking settings on server and clients yourself; TML ownership patches and safeguards remain active. Restart required.
 

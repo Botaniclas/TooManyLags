@@ -5,9 +5,6 @@ $authorityRelease=Join-Path $PSScriptRoot 'release-thunderstore'
 $authorityConfigRelease=Join-Path $PSScriptRoot 'release-config\BepInEx\config'
 $authorityModeFolder=if($Release){'bin'}else{'bin/debug-system'}
 $authorityDll=Join-Path $PSScriptRoot ($authorityModeFolder+'/TooManyLags.dll')
-$authorityPreloaderEntry='patchers/BotanicFgnVcpPatcher.dll'
-$authorityPreloader=Join-Path $PSScriptRoot ($authorityModeFolder+'/BotanicFgnVcpPatcher.dll')
-$authorityDebugPreloader=Join-Path $PSScriptRoot 'bin/debug-system/BotanicFgnVcpPatcher.dll'
 $authorityReadme='README-Thunderstore.md'
 $authorityVerification=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'verification.json') -Raw | ConvertFrom-Json
 $authorityManifest=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'manifest.json') -Raw | ConvertFrom-Json
@@ -28,10 +25,6 @@ $authorityDebugDll=Join-Path $PSScriptRoot 'bin/debug-system/TooManyLags.dll'
 $authorityDebugHash=(Get-FileHash -LiteralPath $authorityDebugDll -Algorithm SHA256).Hash
 $authorityDebugMode=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'bin/debug-system/build-mode.json') -Raw|ConvertFrom-Json
 if(!$authorityDebugMode.debugSystem -or $authorityDebugMode.dllSha256 -ne $authorityDebugHash -or $authorityVerification.debugDllSha256 -ne $authorityDebugHash){throw 'Debug DLL differs from verified debug build.'}
-$authorityPreloaderHash=(Get-FileHash -LiteralPath $authorityPreloader -Algorithm SHA256).Hash
-$authorityDebugPreloaderHash=(Get-FileHash -LiteralPath $authorityDebugPreloader -Algorithm SHA256).Hash
-$authorityExpectedPreloaderHash=if($Release){$authorityVerification.preloaderSha256}else{$authorityVerification.debugPreloaderSha256}
-if($authorityPreloaderHash -ne $authorityExpectedPreloaderHash -or $authorityDebugPreloaderHash -ne $authorityVerification.debugPreloaderSha256){throw 'Preloader differs from verified build.'}
 if($authorityManifest.version_number -ne $authorityVersion -or [Reflection.AssemblyName]::GetAssemblyName($authorityDll).Version.ToString(3) -ne $authorityVersion){throw 'Version mismatch.'}
 foreach($authorityItem in $authorityVerification.artifactHashes.PSObject.Properties){
     if($authorityItem.Value -ne (Get-FileHash -LiteralPath (Join-Path $PSScriptRoot $authorityItem.Name) -Algorithm SHA256).Hash){throw ('Artifact changed after verification: '+$authorityItem.Name)}
@@ -41,26 +34,22 @@ foreach($authorityItem in $authorityVerification.sourceHashes.PSObject.Propertie
 }
 New-Item -ItemType Directory -Force -Path $authorityRelease,$authorityConfigRelease,$authorityOutput | Out-Null
 Copy-Item -LiteralPath $authorityDll -Destination $authorityRelease -Force
-New-Item -ItemType Directory -Force -Path (Join-Path $authorityRelease 'patchers') | Out-Null
-Copy-Item -LiteralPath $authorityPreloader -Destination (Join-Path $authorityRelease $authorityPreloaderEntry) -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot $authorityReadme) -Destination (Join-Path $authorityRelease 'README.md') -Force
 foreach($authorityFile in @('CHANGELOG.md','manifest.json','icon.png')){Copy-Item -LiteralPath (Join-Path $PSScriptRoot $authorityFile) -Destination $authorityRelease -Force}
-$authorityFiles=@('TooManyLags.dll','README.md','CHANGELOG.md','manifest.json','icon.png','patchers') | ForEach-Object {Join-Path $authorityRelease $_}
+$authorityPackageEntries=@('TooManyLags.dll','README.md','CHANGELOG.md','manifest.json','icon.png')
+$authorityFiles=$authorityPackageEntries | ForEach-Object {Join-Path $authorityRelease $_}
 $authorityZip=Join-Path $authorityOutput ($authorityStem+'.zip')
 Compress-Archive -LiteralPath $authorityFiles -DestinationPath $authorityZip -Force
 $authorityDebugRelease=Join-Path $PSScriptRoot 'release-debug-system'
 New-Item -ItemType Directory -Force -Path $authorityDebugRelease|Out-Null
 Copy-Item -LiteralPath $authorityDebugDll -Destination $authorityDebugRelease -Force
-New-Item -ItemType Directory -Force -Path (Join-Path $authorityDebugRelease 'patchers') | Out-Null
-Copy-Item -LiteralPath $authorityDebugPreloader -Destination (Join-Path $authorityDebugRelease $authorityPreloaderEntry) -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot $authorityReadme) -Destination (Join-Path $authorityDebugRelease 'README.md') -Force
 foreach($authorityFile in @('CHANGELOG.md','manifest.json','icon.png')){Copy-Item -LiteralPath (Join-Path $PSScriptRoot $authorityFile) -Destination $authorityDebugRelease -Force}
-$authorityDebugFiles=@('TooManyLags.dll','README.md','CHANGELOG.md','manifest.json','icon.png','patchers')|ForEach-Object{Join-Path $authorityDebugRelease $_}
+$authorityDebugFiles=$authorityPackageEntries | ForEach-Object {Join-Path $authorityDebugRelease $_}
 $authorityDebugZip=Join-Path $authorityOutput ($authorityStem+'-debug-system.zip')
 Compress-Archive -LiteralPath $authorityDebugFiles -DestinationPath $authorityDebugZip -Force
 $authoritySources=@('src','tests','tools','README.md','VALIDATION.md','manifest.json','icon.png','botanic.toomanylags.fgnaddon.cfg','generate-config.ps1','build.ps1','verify.ps1','test-inventory.ps1','test-fgn-handoff.ps1','test-integration.ps1','test-directional.ps1','test-field-cache.ps1','test-regions.ps1','test-native.ps1','test-combat.ps1','test-combat-mono.ps1','test-combat-bridge.ps1','test-combat-readiness.ps1','test-mob-visual.ps1','benchmark.ps1','benchmark-regions.ps1','package.ps1','verification.json') | ForEach-Object {Join-Path $PSScriptRoot $_}
 $authoritySources+=Join-Path $PSScriptRoot 'CHANGELOG.md'
-$authoritySources+=Join-Path $PSScriptRoot 'preloader'
 $authoritySources+=Join-Path $PSScriptRoot 'SIDE-PHYSICS.md'
 $authoritySources+=Join-Path $PSScriptRoot 'NETWORK-BATCHING.md'
 $authoritySources+=Join-Path $PSScriptRoot 'NETWORK-STATE.md'
@@ -110,7 +99,6 @@ $authoritySources+=Join-Path $PSScriptRoot 'docs'
 $authoritySources+=Join-Path $PSScriptRoot 'thunderstore.toml'
 $authoritySources+=Join-Path $PSScriptRoot 'publish.ps1'
 $authoritySources+=Join-Path $PSScriptRoot 'test-fgn-settings.ps1'
-$authoritySources+=Join-Path $PSScriptRoot 'test-communitypatch.ps1'
 $authoritySources+=Join-Path $PSScriptRoot 'test-player-simulation.ps1'
 $authoritySources+=Join-Path $PSScriptRoot 'test-grid-load.ps1'
 $authoritySources+=Join-Path $PSScriptRoot 'test-grid-size.ps1'
@@ -168,18 +156,10 @@ if(Test-Path -LiteralPath $authorityWiki -PathType Container){
     Compress-Archive -LiteralPath $authorityWikiFiles -DestinationPath (Join-Path $authorityOutput ($authorityStem+'-wiki.zip')) -Force
 }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-function Assert-PackedPreloader($archive,$expectedHash) {
-    $stream=$archive.GetEntry($authorityPreloaderEntry).Open()
-    $sha=[Security.Cryptography.SHA256]::Create()
-    try { $hash=[BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','') }
-    finally { $sha.Dispose(); $stream.Dispose() }
-    if($hash -ne $expectedHash){throw 'Packaged preloader differs from verified build.'}
-}
 $authorityArchive=[IO.Compression.ZipFile]::OpenRead($authorityZip)
 try{
-    $authorityExpected=@('TooManyLags.dll','README.md','CHANGELOG.md','manifest.json','icon.png',$authorityPreloaderEntry) | Sort-Object
+    $authorityExpected=$authorityPackageEntries | Sort-Object
     if(Compare-Object @($authorityArchive.Entries.FullName | Sort-Object) $authorityExpected){throw 'Release template entries differ.'}
-    Assert-PackedPreloader $authorityArchive $authorityPreloaderHash
     $authorityStream=$authorityArchive.GetEntry('TooManyLags.dll').Open()
     try{
         $authoritySha=[Security.Cryptography.SHA256]::Create()
@@ -195,7 +175,6 @@ try{
 $authorityDebugArchive=[IO.Compression.ZipFile]::OpenRead($authorityDebugZip)
 try{
     if(Compare-Object @($authorityDebugArchive.Entries.FullName|Sort-Object) $authorityExpected){throw 'Debug package entries differ.'}
-    Assert-PackedPreloader $authorityDebugArchive $authorityDebugPreloaderHash
     $authorityStream=$authorityDebugArchive.GetEntry('TooManyLags.dll').Open()
     $authoritySha=[Security.Cryptography.SHA256]::Create()
     try{$authorityPacked=[BitConverter]::ToString($authoritySha.ComputeHash($authorityStream)).Replace('-','')}

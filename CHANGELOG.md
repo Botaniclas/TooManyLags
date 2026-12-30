@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.4
+
+- FiresGhettoNetworking now blocks startup alongside ValheimCommunityPatch.
+
+## 2.0.3
+
+- Package revision for manual submission.
+
 ## 2.0.2
 
 - Clarified the bundled FGN/VCP patcher and its installation.

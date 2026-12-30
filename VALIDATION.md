@@ -1,3 +1,22 @@
+## 2.0.4
+
+The package removes the VCP preloader, the runtime scene integration and its
+optional load-order dependency. The legacy FGN scene safety check still
+prevents automatic simulation startup when FGN reports a conflict. The release
+and debug archives contain only the addon DLL and package metadata.
+In isolated Valheim dedicated-server startups with FGN 1.6.131, the addon
+activated AI ownership and registered `ai_test` with and without the separate
+patcher. With VCP 0.52.2 and the separate patcher installed, those checks also
+passed. The patcher enabled joint FGN/VCP startup without the addon and FGN
+reported active Server-Side Simulation. All runs used disposable profiles.
+See the release verification receipt for test results and limitations.
+
+## 2.0.3
+
+The manual submission package updates the release version to 2.0.3. The plugin
+source changes only its version declarations. The FGN/VCP preloader retains its
+tested implementation and its `patchers/BotanicFgnVcpPatcher.dll` package path.
+
 ## 2.0.2
 
 The package update clarifies the FGN/VCP preloader's purpose and install path.

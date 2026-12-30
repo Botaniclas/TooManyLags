@@ -30,13 +30,4 @@ $arguments += Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'src') -Filter
 if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
 Get-Item -LiteralPath (Join-Path $output 'TooManyLags.dll') | Select-Object FullName,Length
 
-$preloader = Join-Path $output 'BotanicFgnVcpPatcher.dll'
-$preloaderArguments = @('/nologo', '/noconfig', '/nostdlib+', '/target:library', '/optimize+', '/warnaserror+', '/langversion:5', ('/out:' + $preloader))
-$preloaderArguments += $references | ForEach-Object { '/reference:' + $_ }
-$preloaderArguments += @('Mono.Cecil.dll','Mono.Cecil.Rocks.dll') | ForEach-Object { '/reference:' + (Join-Path $BepInExDirectory ('core\' + $_)) }
-$preloaderArguments += Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'preloader') -File -Filter '*.cs' | Select-Object -ExpandProperty FullName
-& $compiler @preloaderArguments
-if ($LASTEXITCODE -ne 0) { throw 'Preloader build failed.' }
-Get-Item -LiteralPath $preloader | Select-Object FullName,Length
-
-[ordered]@{debugSystem=[bool]$withDebug;defines=$defines;dllSha256=(Get-FileHash -LiteralPath (Join-Path $output 'TooManyLags.dll') -Algorithm SHA256).Hash;preloaderSha256=(Get-FileHash -LiteralPath $preloader -Algorithm SHA256).Hash}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $output 'build-mode.json') -Encoding utf8
+[ordered]@{debugSystem=[bool]$withDebug;defines=$defines;dllSha256=(Get-FileHash -LiteralPath (Join-Path $output 'TooManyLags.dll') -Algorithm SHA256).Hash}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $output 'build-mode.json') -Encoding utf8

@@ -21,12 +21,10 @@ Rebuilt ownership handling with less grid traffic, safer object transfers and a 
 
 ## Quick install
 
-1. Install **BepInEx, [FiresGhettoNetworking](https://thunderstore.io/c/valheim/p/VerdantsAscent/FiresGhettoNetworking/) and the same TooManyLags version on the dedicated server and every client**. For manual installation, put `TooManyLags.dll` in `BepInEx/plugins/TooManyLags/` and `BotanicFgnVcpPatcher.dll` in `BepInEx/patchers/`.
+1. Install **BepInEx, [FiresGhettoNetworking](https://thunderstore.io/c/valheim/p/VerdantsAscent/FiresGhettoNetworking/) and the same TooManyLags version on the dedicated server and every client**. For manual installation, put `TooManyLags.dll` in `BepInEx/plugins/TooManyLags/`.
 2. Start the server and play. TooManyLags automatically applies the required FiresGhettoNetworking session settings. Both mods' defaults, with FiresGhettoNetworking Auto-Tune, are the recommended starting point; fine-tuning remains available.
 
 **Server-Side Simulation is enabled by default and increases server CPU usage.** For a weak server CPU, use the mode recommended above.
-
-**ValheimCommunityPatch compatibility is built in.** Thunderstore Mod Manager installs the bundled `BotanicFgnVcpPatcher.dll` into `BepInEx/patchers/`. Keep the official FGN DLL installed. When both FGN and VCP are present and FGN declares a startup incompatibility, the preloader checks the required startup methods and applies the compatibility changes to FGN in memory. The FGN file on disk stays intact. On dedicated servers, TooManyLags uses VCP's fix-control API to coordinate scene scheduling when Server-Side Simulation is enabled. The unload crash guard keeps its setting. See the [preloader source](https://github.com/Botaniclas/TooManyLags/tree/main/preloader) and the [Wiki](https://thunderstore.io/c/valheim/p/Botaniclas/TooManyLags_FGN_Addon/wiki).
 
 **Optional PUP FPS support is built in.** With PUP FPS installed, TooManyLags includes BotanicPupPatch's collision and building-stability guards. Set `EnablePupCompatibility=false` locally and restart to disable them (default true). Missing dependencies or a separate BotanicPupPatch automatically disable the embedded module, with no guard hooks or runtime work.
 

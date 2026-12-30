@@ -235,10 +235,10 @@ internal static class NativeReleaseAudit
             string id = Convert.ToString(attribute.ConstructorArguments[0].Value);
             Check(attribute.ConstructorArguments.Count == 2 &&
                 ((id == "com.Fire.FiresGhettoNetworkMod" && Convert.ToInt32(attribute.ConstructorArguments[1].Value) == 1) ||
-                ((id == "com.pup.instancecombiner.safe" || id == "botanic.pup.patch" || id == "MidnightsFX.ValheimCommunityPatch") && Convert.ToInt32(attribute.ConstructorArguments[1].Value) == 2)),
-                "Only unversioned required FGN and optional PUP/CommunityPatch load-order dependencies permitted");
+                ((id == "com.pup.instancecombiner.safe" || id == "botanic.pup.patch") && Convert.ToInt32(attribute.ConstructorArguments[1].Value) == 2)),
+                "Only unversioned required FGN and optional PUP load-order dependencies permitted");
         }
-        Check(dependencies == 4, "One required dependency and three optional load-order dependencies expected");
+        Check(dependencies == 3, "One required dependency and two optional load-order dependencies expected");
         foreach (AssemblyNameReference reference in authority.MainModule.AssemblyReferences)
             Check(reference.Name.IndexOf("pup", StringComparison.OrdinalIgnoreCase) < 0, "Unexpected Pup assembly dependency");
         int configRegistrations = 0, configAdminChecks = 0;
@@ -935,13 +935,15 @@ internal static class NativeReleaseAudit
         MethodInfo initialize = plugin.GetMethod("ApplyServerSideSimulationPatches", Static);
         CheckMethod(initialize, typeof(void), "");
         Check(initialize.IsStatic, "Native simulation initializer must be static");
-        Type compatibility = fgn.GetType("FiresGhettoNetworkMod.ValheimCommunityPatchCompat", true);
-        CheckMethod(compatibility.GetMethod("Detect", Static), typeof(void), "");
-        foreach (Type type in new[] { compatibility, fgn.GetType("FiresGhettoNetworkMod.ServerClientUtils", true) })
+        Type compatibility = fgn.GetType("FiresGhettoNetworkMod.ValheimCommunityPatchCompat", false);
+        Type dedicated = fgn.GetType("FiresGhettoNetworkMod.ServerClientUtils", true);
+        PropertyInfo serverDetected = dedicated.GetProperty("IsDedicatedServerDetected", Static);
+        Check(serverDetected != null && serverDetected.PropertyType == typeof(bool) && serverDetected.GetGetMethod(true).IsStatic, "Native dedicated server detection");
+        if (compatibility != null)
         {
-            string propertyName = type == compatibility ? "SchedulesSceneObjects" : "IsDedicatedServerDetected";
-            PropertyInfo property = type.GetProperty(propertyName, Static);
-            Check(property != null && property.PropertyType == typeof(bool) && property.GetGetMethod(true).IsStatic, "Native startup safety property: " + propertyName);
+            CheckMethod(compatibility.GetMethod("Detect", Static), typeof(void), "");
+            PropertyInfo sceneConflict = compatibility.GetProperty("SchedulesSceneObjects", Static);
+            Check(sceneConflict != null && sceneConflict.PropertyType == typeof(bool) && sceneConflict.GetGetMethod(true).IsStatic, "Native scene scheduling safety check");
         }
         Type creatures = fgn.GetType("FiresGhettoNetworkMod.CreatureOwnership", true);
         CheckConfig(creatures.GetField("ConfigEnabled", Static), "Balance Creature Ownership");

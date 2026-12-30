@@ -99,14 +99,11 @@ if($ExistingReleaseBuildDirectory){
     $taskCompare=Join-Path $taskEquivalence 'ReleaseBuildEquivalence.exe'
     & $taskCompiler /nologo /target:exe /optimize+ /warnaserror+ ('/reference:'+$taskCecil) ('/out:'+$taskCompare) (Join-Path $PSScriptRoot 'tools/ReleaseBuildEquivalence.cs')
     if($LASTEXITCODE -ne 0){throw 'Release equivalence tool failed to compile.'}
-    foreach($taskBinary in @('TooManyLags.dll','BotanicFgnVcpPatcher.dll')){
-        $taskExistingBinary=Join-Path $taskExistingDirectory $taskBinary
-        $taskExpectedHash=if($taskBinary -eq 'TooManyLags.dll'){$taskExistingMode.dllSha256}else{$taskExistingMode.preloaderSha256}
-        if((Get-FileHash -LiteralPath $taskExistingBinary -Algorithm SHA256).Hash -ne $taskExpectedHash){throw ('Existing binary differs from its manifest: '+$taskBinary)}
-        & $taskCompare $taskExistingBinary (Join-Path $taskReleaseDirectory $taskBinary)
-        if($LASTEXITCODE -ne 0){throw ('Existing binary differs from current source: '+$taskBinary)}
-    }
-    foreach($taskBinary in @('TooManyLags.dll','BotanicFgnVcpPatcher.dll','build-mode.json')){
+    $taskExistingBinary=Join-Path $taskExistingDirectory 'TooManyLags.dll'
+    if((Get-FileHash -LiteralPath $taskExistingBinary -Algorithm SHA256).Hash -ne $taskExistingMode.dllSha256){throw 'Existing binary differs from its manifest.'}
+    & $taskCompare $taskExistingBinary (Join-Path $taskReleaseDirectory 'TooManyLags.dll')
+    if($LASTEXITCODE -ne 0){throw 'Existing binary differs from current source.'}
+    foreach($taskBinary in @('TooManyLags.dll','build-mode.json')){
         Copy-Item -LiteralPath (Join-Path $taskExistingDirectory $taskBinary) -Destination $taskReleaseDirectory -Force
     }
 }
@@ -114,10 +111,6 @@ $taskDebugDll=Join-Path $PSScriptRoot 'bin/debug-system/TooManyLags.dll'
 $taskDebugHash=(Get-FileHash -LiteralPath $taskDebugDll -Algorithm SHA256).Hash
 $taskDll=if($Release){Join-Path $PSScriptRoot 'bin/TooManyLags.dll'}else{$taskDebugDll}
 $taskDllHash=(Get-FileHash -LiteralPath $taskDll -Algorithm SHA256).Hash
-$taskDebugPreloader=Join-Path $PSScriptRoot 'bin/debug-system/BotanicFgnVcpPatcher.dll'
-$taskPreloader=if($Release){Join-Path $PSScriptRoot 'bin/BotanicFgnVcpPatcher.dll'}else{$taskDebugPreloader}
-$taskDebugPreloaderHash=(Get-FileHash -LiteralPath $taskDebugPreloader -Algorithm SHA256).Hash
-$taskPreloaderHash=(Get-FileHash -LiteralPath $taskPreloader -Algorithm SHA256).Hash
 if([Reflection.AssemblyName]::GetAssemblyName($taskDll).Version.ToString(3) -ne $taskVersion){throw 'Assembly version mismatch.'}
 $taskResults=@()
 $taskSuites=@(
@@ -151,7 +144,7 @@ $taskSuites=@(
     @{test='test-integration.ps1';debug=$false;grid=$true},
     @{test='test-state-transfer.ps1';debug=$false}
 )
-if($Release){$taskSuites+=@{test='test-mob-bridge.ps1';debug=$false;bridgeRelease=$true},@{test='test-communitypatch.ps1';debug=$false}}
+if($Release){$taskSuites+=@{test='test-mob-bridge.ps1';debug=$false;bridgeRelease=$true}}
 
 if(!$Release){
     $releaseOnly=@('test-debug-build.ps1','test-diagnostic-cost.ps1','test-combat.ps1','test-combat-mono.ps1','test-combat-readiness.ps1')
@@ -196,7 +189,6 @@ foreach($taskSuite in $taskSuites){
 }
 if((Get-FileHash -LiteralPath $taskDll -Algorithm SHA256).Hash -ne $taskDllHash){throw 'DLL changed during verification.'}
 if((Get-FileHash -LiteralPath $taskDebugDll -Algorithm SHA256).Hash -ne $taskDebugHash){throw 'Debug DLL changed during verification.'}
-if((Get-FileHash -LiteralPath $taskPreloader -Algorithm SHA256).Hash -ne $taskPreloaderHash -or (Get-FileHash -LiteralPath $taskDebugPreloader -Algorithm SHA256).Hash -ne $taskDebugPreloaderHash){throw 'Preloader changed during verification.'}
 foreach($taskItem in $taskSources.GetEnumerator()){
     if((Get-FileHash -LiteralPath (Join-Path $taskSourceRoot $taskItem.Key) -Algorithm SHA256).Hash -ne $taskItem.Value){throw 'Source changed during verification; rerun before packaging.'}
 }
@@ -204,7 +196,6 @@ $taskArtifacts=[ordered]@{}
 $taskArtifactFiles=@(Get-ChildItem -LiteralPath $PSScriptRoot -File|Where-Object {$_.Extension -in @('.md','.ps1','.json','.toml','.cfg') -and $_.Name -ne 'verification.json'})
 $taskArtifactFiles+=@(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'tests') -File -Recurse)
 $taskArtifactFiles+=@(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'tools') -File -Recurse)
-$taskArtifactFiles+=@(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'preloader') -File -Filter '*.cs')
 $taskArtifactFiles+=@(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'docs/wiki') -File -Filter '*.md')
 foreach($taskFile in $taskArtifactFiles){
     $taskRelative=$taskFile.FullName.Substring($PSScriptRoot.Length+1).Replace('\','/')
@@ -215,7 +206,6 @@ if(!$taskInherited){
 }
 [ordered]@{
     version=$taskVersion;debugSystem=!$Release;releaseVerified=[bool]$Release;dllSha256=$taskDllHash;debugDllSha256=$taskDebugHash;validatedAt=(Get-Date).ToString('o');tests=$taskResults
-    preloaderSha256=$taskPreloaderHash;debugPreloaderSha256=$taskDebugPreloaderHash
     changedProductionSources=$taskChanges;sourceHashes=$taskSources;artifactHashes=$taskArtifacts
     unchangedProductionValidation=$taskInherited;skippedHistoricalTests=$taskSkippedTests;skippedHistoricalComparisons=$taskInheritedComparisons
     network=(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'bin/state-transfer-tests/verification.json') -Raw|ConvertFrom-Json)

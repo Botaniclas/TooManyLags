@@ -9,30 +9,14 @@ Install TooManyLags on the dedicated server and every client for its full featur
 | **[FiresGhettoNetworking](https://thunderstore.io/c/valheim/p/VerdantsAscent/FiresGhettoNetworking/)** | Provides the networking and simulation foundation. TooManyLags applies required session settings automatically unless AutoConfigureFiresGhettoNetworking=false. Server-Side Simulation is enabled by default and can increase server CPU usage. | Required for this addon. |
 | **TooManyLags** | Distributes nearby object ownership through its grid and gives Hostile Mobs target-based ownership. With PUP FPS installed, it also includes the collision and building-stability safeguards previously supplied by BotanicPupPatch. | Install on server and clients. |
 | **[PUP FPS](https://thunderstore.io/c/valheim/p/PUP82/PUP_FPS/)** | Combines eligible objects into clusters and supplies their replacement colliders. It controls which objects are combined and when its collisions are prepared. | Optional. TooManyLags works without it. |
-| **[ValheimCommunityPatch](https://thunderstore.io/c/valheim/p/MidnightMods/ValheimCommunityPatch/)** | Supplies additional fixes and optimisations. TooManyLags restores joint startup and coordinates overlapping scene scheduling during automatic Server-Side Simulation setup. | Optional. See the startup and server requirements below. |
 
 FiresGhettoNetworking's Server-Side Simulation loads the world around players on the server. PUP FPS optimizes clustered objects; it does not replace the ownership system. TooManyLags coordinates ownership and, when PUP FPS is present, protects building support and physics during cluster loading and ownership changes. It keeps PUP's native collider preparation and body guards in charge.
 
 For weak dedicated-server CPUs, `NoServerSideSimulation=true` keeps simulation on players. FiresGhettoNetworking is still required; server-owned defaults are unavailable. See **Configuration** for the other edition and mode choices.
 
-## ValheimCommunityPatch compatibility
+## Experimental FGN and ValheimCommunityPatch compatibility
 
-The bundled `BotanicFgnVcpPatcher.dll` runs from `BepInEx/patchers/` on the server and clients. If FGN blocks VCP at startup, the preloader checks FGN's startup methods and restores joint startup in memory. Keep the official FGN DLL installed. Compatibility depends on the available interfaces. If a required method is missing, FGN's original startup rule applies.
-
-Client and dedicated-server startup were verified with **FGN 1.6.131 and VCP 0.52.2**.
-
-On the dedicated server, use:
-
-- `AutoConfigureFiresGhettoNetworking = true`
-- `NoServerSideSimulation = false`
-
-At server startup, **before the world loads**, four overlapping CommunityPatch loading/unloading optimisations stand down through its official API. FiresGhettoNetworking then manages loading around every player. **The object-unload crash guard keeps its setting.** Other fixes and independent networking compatibility decisions retain their normal behaviour.
-
-Install the updated addon on the server and clients, then restart them. Scene scheduling is coordinated on the dedicated server at startup.
-
-CommunityPatch needs its fix-control API, introduced in 0.35.0, and the supported scene interfaces. An older or changed interface, an unknown conflicting scene patch, or a refused handover keeps the simulation safety block active. Manual setup and the mode without Server-Side Simulation do not activate this integration.
-
-FGN may initially report that Server-Side Simulation stayed off. The later **"TooManyLags coordinated CommunityPatch scene scheduling"** and simulation-enabled messages confirm the completed server setup. The handover lasts for that server session.
+The standalone patcher lets FGN and VCP start together with limited VCP functionality on dedicated servers. Install the DLL manually in `BepInEx/patchers/`. [Download BotanicFgnVcpPatcher.dll](https://github.com/Botaniclas/FGN-VCP-Compatibility/releases/download/v1.0.0/BotanicFgnVcpPatcher.dll)
 
 ## Built-in PUP safeguards
 

@@ -1,8 +1,8 @@
 {
   "name": "TooManyLags_FGN_Addon",
-  "version_number": "2.0.2",
+  "version_number": "2.0.4",
   "website_url": "https://github.com/Botaniclas/TooManyLags",
-  "description": "Leave connection lag behind. Go beyond Server-Side Simulation with this FiresGhettoNetworking addon: local interactions and smarter Hostile Mob ownership. Install, play, and never look back. Adds compatibility with ValheimCommunityPatch.",
+  "description": "Leave connection lag behind. Go beyond Server-Side Simulation with this FiresGhettoNetworking addon: local interactions and smarter Hostile Mob ownership. Install, play, and never look back.",
   "dependencies": [
     "denikson-BepInExPack_Valheim-5.4.2351",
     "VerdantsAscent-FiresGhettoNetworking-1.5.36"

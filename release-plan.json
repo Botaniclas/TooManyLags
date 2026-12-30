@@ -1,18 +1,16 @@
 {
-  "version": "2.0.2",
-  "packageBaselineVersion": "2.0.1",
-  "packageBaselineCommit": "099ffad06a79d8d083c459399ada597af17189e1",
+  "version": "2.0.4",
+  "packageBaselineVersion": "2.0.2",
+  "packageBaselineCommit": "8f02457bad4d0aef184c711455919c237d3e0f7c",
   "baselineVersion": "2.0.0",
   "baselineCommit": "46a1fd5f1ecd1a09c12cc9155f9985a54abbd2f9",
   "priorVerificationReceiptSha256": "B5153531B4CFB0C47F50B90528578ED775A1B5269E011DA7728D2B87A8466E36",
   "sourceChanges": [
     "Plugin version metadata",
-    "FGN/VCP preloader documentation"
+    "Removed VCP preloader and runtime scene integration"
   ],
   "releaseReadme": "README-Thunderstore.md",
-  "packagePreloader": "patchers/BotanicFgnVcpPatcher.dll",
-  "changelog": "Clarified the bundled FGN/VCP patcher and its installation.",
-  "runtimeTestedVersion": "2.0.1",
+  "changelog": "FiresGhettoNetworking now blocks startup alongside ValheimCommunityPatch.",
   "listingReviewRequired": true,
   "liveMultiplayerTested": false,
   "publicationAuthorized": false,

@@ -63,8 +63,7 @@ namespace TooManyLags
                 Type detection = assembly.GetType("FiresGhettoNetworkMod.ServerClientUtils", true);
                 if (!ReadBool(detection, "IsDedicatedServerDetected"))
                     throw new NotSupportedException("FGN did not detect a dedicated server; simulation settings were not overridden.");
-                // FGN builds that block VCP outright have no built-in detector.
-                // The preloader supplies it whenever it enables their joint startup.
+                // Honor the native scene safety check on older FGN versions.
                 Type compatibility = assembly.GetType("FiresGhettoNetworkMod.ValheimCommunityPatchCompat", false);
                 if (compatibility != null) Method(compatibility, "Detect").Invoke(null, null);
                 if (!noSimulation && (sceneConflict || (compatibility != null && ReadBool(compatibility, "SchedulesSceneObjects"))))
